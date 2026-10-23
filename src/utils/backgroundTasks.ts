@@ -2,7 +2,6 @@ import * as BackgroundTask from 'expo-background-task';
 import * as TaskManager from 'expo-task-manager';
 import * as Notifications from 'expo-notifications';
 import { tvGetShowDetails } from '@markmccoid/tmdb_api';
-import * as Linking from 'expo-linking';
 import { addDaysToEpoch, formatEpoch, getEpochwithTime } from './utils';
 import { BackgroundRunLog, settings$ } from '~/store/store-settings';
 import dayjs from 'dayjs';
@@ -125,7 +124,6 @@ export async function checkForShowUpdatesAndNotify() {
         const seasonEpisode = `S${nextEpisodeToAir.seasonNumber}E${nextEpisodeToAir.episodeNumber}`;
         if (show.lastNotifySeasonEpisode === seasonEpisode) continue;
 
-        const url = Linking.createURL(`/${show.id}`);
         const body = `${nextAirDate.formatted} - ${seasonEpisode}`;
         //~ Get the notification time from settings
         const { hour, minute } = settings$.notificationTime.peek();
@@ -140,7 +138,7 @@ export async function checkForShowUpdatesAndNotify() {
           content: {
             title: `New Episode: ${show.name}`,
             body,
-            data: { url },
+            data: { showId: show.id },
           },
           trigger: {
             type: Notifications.SchedulableTriggerInputTypes.DATE,

@@ -51,7 +51,7 @@ const InitialLayout = () => {
   const [fontsLoaded, error] = useFonts({ Asul_700Bold, Roboto_500Medium, Roboto_400Regular });
   //! Notification Observer.  Added because notification links were not
   //! getting through via expo-router defaults.
-  useNotificationObserver();
+  useNotificationObserver(database.ready);
 
   // Tanstack Query Dev Tools
   useSyncQueries({ queryClient });

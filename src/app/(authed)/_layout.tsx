@@ -1,6 +1,12 @@
 import { Slot, Stack, useRouter } from 'expo-router';
 import { useEffect } from 'react';
 
+// Keep the tabs beneath screens opened directly by a deep link or
+// notification on a cold start, so Back has somewhere to go
+export const unstable_settings = {
+  initialRouteName: '(tabs)',
+};
+
 export default function AuthedLayout() {
   const router = useRouter();
   // useEffect(() => {
