@@ -19,6 +19,7 @@ export default function AuthedLayout() {
         options={{ headerShown: false }}
         // getId={({ params }) => params?.showid}
       />
+      <Stack.Screen name="share/[showid]" options={{ headerShown: false, animation: 'none' }} />
       <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
       <Stack.Screen
         name="seasonslistmodal"
