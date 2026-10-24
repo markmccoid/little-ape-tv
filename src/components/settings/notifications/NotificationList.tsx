@@ -57,7 +57,7 @@ const NotificationList = () => {
               {backgroundRuns.map((el, index) => {
                 return (
                   <View
-                    key={el?.dateTimeEpoch || index}
+                    key={`${el?.dateTimeEpoch}-${index}`}
                     className="mb-2 border p-2"
                     style={{ backgroundColor: el.type === 'notify' ? 'lime' : 'purple' }}>
                     <Text
@@ -67,7 +67,10 @@ const NotificationList = () => {
                       {el?.numShows || 0})
                     </Text>
                     {el.type === 'notify-ERROR' && (
-                      <Text className="font-semibold">ERROR - {el?.detail || 'Unknown Error'}</Text>
+                      <Text className="font-semibold">
+                        {/* Older builds stored the Error object, which persists as {} */}
+                        ERROR - {(typeof el?.detail === 'string' && el.detail) || 'Unknown Error'}
+                      </Text>
                     )}
                   </View>
                 );
