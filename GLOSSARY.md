@@ -41,6 +41,20 @@ A Saved Show whose every episode outside season 0 (specials) is watched.
 **Next Download Episode**:
 The first episode after the last downloaded one, with its air date; drives "Next DL Date" sorting.
 
+## Notifications
+
+**Episode Notification**:
+An alert scheduled for the air date of a Saved Show's next episode.
+_Avoid_: New episode alert, reminder
+
+**Notification Check**:
+A look at TMDB for one Saved Show's next air date, made to schedule or correct its Episode Notification. Ended and Canceled shows are never checked.
+_Avoid_: Notify check, background check
+
+**Notify**:
+The per-show choice to receive Episode Notifications; on by default. A show with Notify off gets no Notification Checks.
+_Avoid_: Track and notify, mute, subscribe
+
 ## Filtering
 
 **Filter Criteria**:

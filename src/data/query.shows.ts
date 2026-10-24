@@ -43,6 +43,7 @@ export type SavedShowOverlay = {
   userRating?: number;
   posterURL?: string;
   avgEpisodeRunTime?: number;
+  notify?: boolean;
 };
 const toSavedShowOverlay = (showId: number, show: SavedShowDetail | null): SavedShowOverlay => {
   if (!show) return { isStoredLocally: false, tmdbId: showId.toString() };
@@ -53,6 +54,7 @@ const toSavedShowOverlay = (showId: number, show: SavedShowDetail | null): Saved
     userRating: show.userRating,
     posterURL: show.posterUrl ?? undefined,
     avgEpisodeRunTime: show.avgEpisodeRunTime ?? undefined,
+    notify: show.trackAndNotify,
   };
   // Drop empty fields so they don't hide the TMDB values when merged
   return Object.fromEntries(

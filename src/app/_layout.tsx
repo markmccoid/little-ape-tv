@@ -2,14 +2,14 @@ import '~/global.css';
 
 import { Slot } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Appearance, Text, View } from 'react-native';
+import { AppState, Appearance, Text, View } from 'react-native';
 import { AuthProvider, useAuth } from '~/authentication/AuthProvider';
 import * as SplashScreen from 'expo-splash-screen';
 import { initTMDB } from '@markmccoid/tmdb_api';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { CustomLightTheme, CustomDarkTheme } from '../utils/customColorTheme';
 import { useColorScheme } from 'nativewind';
-import { ThemeProvider } from "expo-router/react-navigation";
+import { ThemeProvider } from 'expo-router/react-navigation';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Asul_400Regular, Asul_700Bold } from '@expo-google-fonts/asul';
 import { Roboto_400Regular, Roboto_500Medium } from '@expo-google-fonts/roboto';
@@ -17,7 +17,12 @@ import { useFonts } from '@expo-google-fonts/asul';
 import { setupEvents } from '~/utils/events';
 import { queryClient, setupAppStateRefresh } from '~/utils/queryClient';
 import { useSyncQueries } from 'tanstack-query-dev-tools-expo-plugin';
-import { checkForShowUpdatesAndNotify, registerBackgroundTask } from '~/utils/backgroundTasks';
+import {
+  checkForShowUpdatesAndNotify,
+  checkForShowUpdatesIfStale,
+  migrateNotifySchedule,
+  registerBackgroundTask,
+} from '~/utils/backgroundTasks';
 import { use$ } from '@legendapp/state/react';
 import { initializeWatchProviders, settings$ } from '~/store/store-settings';
 import { askNotificationPermissions } from '~/utils/permissions';
@@ -63,6 +68,7 @@ const InitialLayout = () => {
   //~ handle any app initialization
   //~~ ------------------------------------------------------
   useEffect(() => {
+    let appStateSub: ReturnType<typeof AppState.addEventListener> | undefined;
     const mainInit = async () => {
       const tmdbKey = process.env.EXPO_PUBLIC_TMDB_API_KEY;
       if (!tmdbKey) throw new Error('TMDB API Key not defined');
@@ -71,10 +77,16 @@ const InitialLayout = () => {
       await registerBackgroundTask();
       initializeWatchProviders();
       await askNotificationPermissions();
+      await migrateNotifySchedule();
       await checkForShowUpdatesAndNotify();
+      // Check again on returning to the foreground (throttled), once TMDB is set up
+      appStateSub = AppState.addEventListener('change', (status) => {
+        if (status === 'active') checkForShowUpdatesIfStale();
+      });
     };
 
     mainInit();
+    return () => appStateSub?.remove();
   }, []);
 
   //~~ ------------------------------------------------------

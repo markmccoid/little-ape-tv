@@ -13,4 +13,5 @@ export const dbKeys = {
   genres: () => ['db', 'genres'] as const,
   tags: () => ['db', 'tags'] as const,
   notificationHistory: () => ['db', 'notificationHistory'] as const,
+  notifyOffShows: () => ['db', 'notifyOffShows'] as const,
 };

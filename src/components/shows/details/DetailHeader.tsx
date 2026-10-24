@@ -3,11 +3,12 @@ import React from 'react';
 import { TVShowDetails } from '@markmccoid/tmdb_api';
 import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
-import { toggleFavoriteShow } from '~/data/actions.savedShows';
+import { toggleFavoriteShow, updateShowNotify } from '~/data/actions.savedShows';
 import type { SavedShowOverlay } from '~/data/query.shows';
 import { AnimatePresence, MotiView } from 'moti';
 import DetailContextMenu from '~/components/zeego/DetailContextMenu';
 import ShowImage from '~/components/common/ShowImage';
+import { isFinishedStatus } from '~/db/notifications';
 
 const { width, height } = Dimensions.get('window');
 type Props = {
@@ -37,6 +38,25 @@ const DetailHeader = ({ showData, isLoading = false }: Props) => {
           </Pressable>
         )}
       </AnimatePresence>
+      {/* Notify toggle: Episode Notifications for this Saved Show.  Hidden until the
+          status is known, and for Ended/Canceled shows, which never notify. */}
+      {showData.isStoredLocally && !!showData.status && !isFinishedStatus(showData.status) && (
+        <Pressable
+          className="absolute left-[-6] top-[-6] z-10 rounded-full border-hairline bg-white p-1"
+          accessibilityRole="switch"
+          accessibilityLabel="Episode notifications"
+          accessibilityState={{ checked: showData.notify !== false }}
+          hitSlop={8}
+          onPress={() => {
+            updateShowNotify(showData.tmdbId as string, showData.notify === false);
+          }}>
+          <SymbolView
+            name={showData.notify === false ? 'bell.slash' : 'bell.fill'}
+            tintColor={showData.notify === false ? 'gray' : '#E2A700'}
+            size={20}
+          />
+        </Pressable>
+      )}
       <View className="overflow-hidden  rounded-xl">
         {/* Zeego Dropdown Menu Wrapped around Image*/}
         <DetailContextMenu

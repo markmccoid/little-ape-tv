@@ -195,7 +195,9 @@ const SettingsContainer = () => {
           </Pressable>
           <View className="mx-2 w-full flex-row justify-between">
             <View className="flex-col gap-2">
-              <Pressable onPress={checkForShowUpdatesAndNotify} className="border bg-white p-2">
+              <Pressable
+                onPress={() => checkForShowUpdatesAndNotify()}
+                className="border bg-white p-2">
                 <Text>Manual Check Show</Text>
               </Pressable>
 
