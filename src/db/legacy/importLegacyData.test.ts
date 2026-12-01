@@ -101,6 +101,7 @@ describe('importLegacyDataOnce', () => {
       showGenres: 2,
       showWatchProviders: 2,
       notificationHistory: 1,
+      skipped: 0,
     });
 
     const severance = db.select().from(shows).where(eq(shows.id, '100')).get();
@@ -221,12 +222,13 @@ describe('importLegacyDataOnce', () => {
   });
 
   it('rolls back everything, including the marker, when the import fails', () => {
-    const { db } = createTestDb();
-    const broken = legacyData();
-    // A null season violates NOT NULL on the last table written, after shows were inserted
-    broken.notificationHistory!['100'] = { season: null as any, episode: 1, text: 'x' };
+    const { client, db } = createTestDb();
+    // Fail on the last table written, after shows were inserted
+    client.exec(
+      `CREATE TRIGGER fail_import BEFORE INSERT ON notification_history BEGIN SELECT RAISE(ABORT, 'boom'); END;`
+    );
 
-    expect(() => importLegacyDataOnce(db, () => broken)).toThrow();
+    expect(() => importLegacyDataOnce(db, legacyData)).toThrow('boom');
     expect(db.select().from(shows).all()).toHaveLength(0);
     expect(db.select().from(appMeta).all()).toHaveLength(0);
   });
@@ -279,5 +281,89 @@ describe('importLegacyDataOnce', () => {
     expect(db.select().from(episodeStates).all()).toHaveLength(1);
     expect(db.select().from(notificationHistory).all()).toEqual([]);
     expect(db.select().from(appMeta).all()).toHaveLength(1);
+  });
+
+  it('skips malformed entries instead of failing the whole import', () => {
+    const { db } = createTestDb();
+    const messy = {
+      savedShows: {
+        shows: {
+          // tmdbId stored as a number, rating as a string
+          '100': { tmdbId: 100, name: 'Severance', userRating: '8', genres: ['Drama', 7, null] },
+          // Same show saved under a second key: keep one
+          dup: { tmdbId: '100', name: 'Severance copy' },
+          // No name: skip
+          '300': { tmdbId: '300' },
+          // Entire show is not an object: skip
+          '400': 'garbage',
+          '500': {
+            tmdbId: '500',
+            name: 'Andor',
+            userTags: ['tag-1', 'tag-noname'],
+            dateAddedEpoch: 'x',
+          },
+        },
+        showAttributes: {
+          '100': {
+            summary: { gtw: 'lots', 1: { te: 3, tw: 'x' } },
+            seasons: {
+              // "1" and "01" are the same season once numbered: keep one row
+              1: { episodes: { 1: { w: true, dw: 'yesterday' }, '1.5': { w: true } } },
+              '01': { episodes: { 1: { d: true } } },
+              '-1': { episodes: { 1: { w: true } } },
+            },
+          },
+        },
+      },
+      tags: {
+        tagList: [
+          { id: 'tag-1', name: 'Sci-Fi' }, // missing position
+          { id: 'tag-noname', position: 2 }, // missing name: skip
+          { id: 'tag-1', name: 'Dupe', position: 3 },
+          null,
+        ],
+      },
+      notificationHistory: {
+        '100': { season: null, episode: 1, text: 'no season' },
+        '500': { season: 1, episode: 2 }, // missing text
+      },
+    } as unknown as LegacyData;
+
+    const counts = importLegacyDataOnce(db, () => messy);
+    expect(counts).toMatchObject({
+      shows: 2,
+      tags: 1,
+      showTags: 1,
+      showGenres: 1,
+      episodeStates: 1,
+      seasonSummaries: 1,
+      notificationHistory: 1,
+    });
+    expect(counts!.skipped).toBeGreaterThan(0);
+
+    expect(db.select().from(shows).where(eq(shows.id, '100')).get()).toMatchObject({
+      name: 'Severance',
+      userRating: 8,
+      totalWatched: 0,
+    });
+    expect(db.select().from(shows).where(eq(shows.id, '500')).get()!.dateAdded).toEqual(
+      expect.any(Number)
+    );
+    expect(db.select().from(tags).all()).toEqual([{ id: 'tag-1', name: 'Sci-Fi', position: 0 }]);
+    expect(db.select().from(episodeStates).all()).toEqual([
+      expect.objectContaining({
+        showId: '100',
+        season: 1,
+        episode: 1,
+        watched: true,
+        watchedAt: null,
+      }),
+    ]);
+    expect(db.select().from(seasonSummaries).all()).toEqual([
+      { showId: '100', season: 1, totalEpisodes: 3, watched: 0, downloaded: 0, favorited: 0 },
+    ]);
+    expect(db.select().from(notificationHistory).all()).toEqual([
+      expect.objectContaining({ showId: '500', season: 1, episode: 2, text: '' }),
+    ]);
   });
 });

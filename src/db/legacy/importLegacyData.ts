@@ -94,6 +94,8 @@ export type LegacyImportCounts = {
   showGenres: number;
   showWatchProviders: number;
   notificationHistory: number;
+  // Malformed legacy entries left out instead of failing the whole import
+  skipped: number;
 };
 
 export const LEGACY_IMPORT_META_KEY = 'legacyMMKVImport';
@@ -148,17 +150,26 @@ const writeLegacyDataWithMarker = (db: Db, data: LegacyData) => {
 //# Map the legacy shapes to rows and insert them
 //# ------------------------------------------------------
 const writeLegacyData = (db: Db, data: LegacyData): LegacyImportCounts => {
-  const legacyShows = data.savedShows?.shows ?? {};
-  const legacyAttributes = data.savedShows?.showAttributes ?? {};
+  const legacyShows = asRecord(data.savedShows?.shows);
+  const legacyAttributes = asRecord(data.savedShows?.showAttributes);
   const nowEpoch = Math.floor(Date.now() / 1000);
+  let skipped = 0;
+  const skip = (what: string, detail?: unknown) => {
+    skipped++;
+    console.warn(`[db] Legacy import skipped ${what}`, detail ?? '');
+  };
 
   //~ Tags first so show_tags can be checked against them
-  const tagRows = dedupeBy(data.tags?.tagList ?? [], (tag) => tag.id).map((tag) => ({
-    id: tag.id,
-    name: tag.name,
-    position: tag.position,
-  }));
-  const tagIds = new Set(tagRows.map((tag) => tag.id));
+  const tagRows: (typeof tags.$inferInsert)[] = [];
+  const tagIds = new Set<string>();
+  const tagList = Array.isArray(data.tags?.tagList) ? data.tags.tagList : [];
+  tagList.forEach((tag, index) => {
+    const id = text(tag?.id) || null;
+    const name = text(tag?.name) || null;
+    if (!id || !name || tagIds.has(id)) return skip('tag', tag);
+    tagIds.add(id);
+    tagRows.push({ id, name, position: int(tag.position) ?? index });
+  });
 
   const showRows: (typeof shows.$inferInsert)[] = [];
   const showTagRows: (typeof showTags.$inferInsert)[] = [];
@@ -166,113 +177,139 @@ const writeLegacyData = (db: Db, data: LegacyData): LegacyImportCounts => {
   const providerRows: (typeof showWatchProviders.$inferInsert)[] = [];
   const seasonSummaryRows: (typeof seasonSummaries.$inferInsert)[] = [];
   const episodeRows: (typeof episodeStates.$inferInsert)[] = [];
+  const showIds = new Set<string>();
 
-  for (const [key, show] of Object.entries(legacyShows)) {
-    if (!show || !show.name) continue;
-    const showId = String(show.tmdbId || key);
-    const summary = legacyAttributes[showId]?.summary;
-    const nde = summary?.nde;
+  for (const [key, show] of Object.entries(legacyShows) as [string, LegacySavedShow][]) {
+    const showId = text(show?.tmdbId) || text(key) || null;
+    const name = text(show?.name) || null;
+    if (!show || typeof show !== 'object' || !showId || !name || showIds.has(showId)) {
+      skip('show', key);
+      continue;
+    }
+    showIds.add(showId);
+    const attributes = asRecord(legacyAttributes[showId]);
+    const summary = asRecord(attributes.summary) as NonNullable<LegacyShowAttributes['summary']>;
+    const nde = asRecord(summary.nde) as NonNullable<typeof summary.nde>;
+    const dateLastUpdated = int(show.dateLastUpdatedEpoch) || nowEpoch;
+    const nextDlStatus = ['s', 'a', 'n'].includes(nde.status as string) ? nde.status! : 'n';
 
     showRows.push({
       id: showId,
-      imdbId: show.imdbId ?? null,
-      tvdbId: show.tvdbId ?? null,
-      name: show.name,
-      posterUrl: show.posterURL ?? null,
-      backdropUrl: show.backdropURL ?? null,
-      showStatus: show.showStatus ?? null,
-      avgEpisodeRunTime: validNumber(show.avgEpisodeRunTime),
-      firstAirDate: show.firstAirDateEpoch || null,
-      nextAirDate: show.nextAirDateEpoch || null,
-      imdbEpisodesUrl: show.imdbEpisodesURL ?? null,
-      userRating: show.userRating ?? 0,
-      favoritedAt: show.favorite || null,
-      trackAndNotify: show.trackAndNotify ?? true,
-      dateAdded: show.dateAddedEpoch || show.dateLastUpdatedEpoch || nowEpoch,
-      dateLastUpdated: show.dateLastUpdatedEpoch || nowEpoch,
-      dateLastNotified: show.dateLastNotifiedEpoch ?? null,
-      dateLastNotifyChecked: show.dateLastNotifyCheckedEpoch ?? null,
-      lastNotifySeasonEpisode: show.lastNotifySeasonEpisode ?? null,
-      nextNotifyOffset: show.nextNotifyOffset ?? null,
-      streamingUpdatedAt: show.streaming?.dateUpdatedEpoch ?? null,
-      allWatched: summary?.asw ?? show.allWatched ?? false,
-      totalEpisodes: summary?.tec ?? 0,
-      totalWatched: summary?.gtw ?? 0,
-      lastWatchedSeason: summary?.lws ?? 0,
-      nextDlSeason: nde?.season ?? null,
-      nextDlEpisode: nde?.episode ?? null,
-      nextDlAirDate: airDateToEpoch(nde?.airDate),
-      nextDlStatus: nde?.status ?? 'n',
+      imdbId: text(show.imdbId),
+      tvdbId: int(show.tvdbId),
+      name,
+      posterUrl: text(show.posterURL),
+      backdropUrl: text(show.backdropURL),
+      showStatus: text(show.showStatus),
+      avgEpisodeRunTime: int(show.avgEpisodeRunTime),
+      firstAirDate: int(show.firstAirDateEpoch) || null,
+      nextAirDate: int(show.nextAirDateEpoch) || null,
+      imdbEpisodesUrl: text(show.imdbEpisodesURL),
+      userRating: int(show.userRating) ?? 0,
+      favoritedAt: int(show.favorite) || null,
+      trackAndNotify: bool(show.trackAndNotify) ?? true,
+      dateAdded: int(show.dateAddedEpoch) || dateLastUpdated,
+      dateLastUpdated,
+      dateLastNotified: int(show.dateLastNotifiedEpoch),
+      dateLastNotifyChecked: int(show.dateLastNotifyCheckedEpoch),
+      lastNotifySeasonEpisode: text(show.lastNotifySeasonEpisode),
+      nextNotifyOffset: int(show.nextNotifyOffset),
+      streamingUpdatedAt: int(show.streaming?.dateUpdatedEpoch),
+      allWatched: bool(summary.asw) ?? bool(show.allWatched) ?? false,
+      totalEpisodes: int(summary.tec) ?? 0,
+      totalWatched: int(summary.gtw) ?? 0,
+      lastWatchedSeason: int(summary.lws) ?? 0,
+      nextDlSeason: int(nde.season),
+      nextDlEpisode: int(nde.episode),
+      nextDlAirDate: typeof nde.airDate === 'string' ? airDateToEpoch(nde.airDate) : null,
+      nextDlStatus,
     });
 
-    for (const tagId of new Set(show.userTags ?? [])) {
-      if (tagIds.has(tagId)) showTagRows.push({ showId, tagId });
+    for (const tagId of new Set(asArray(show.userTags))) {
+      if (typeof tagId === 'string' && tagIds.has(tagId)) showTagRows.push({ showId, tagId });
     }
-    for (const genre of new Set(show.genres ?? [])) {
-      if (genre) genreRows.push({ showId, genre });
+    for (const genre of new Set(asArray(show.genres))) {
+      if (typeof genre === 'string' && genre) genreRows.push({ showId, genre });
     }
-    for (const providerId of new Set(show.streaming?.providers ?? [])) {
-      if (Number.isFinite(providerId)) providerRows.push({ showId, providerId });
+    for (const providerId of new Set(asArray(show.streaming?.providers))) {
+      if (typeof providerId === 'number' && Number.isInteger(providerId))
+        providerRows.push({ showId, providerId });
     }
 
     //~ Season Summary per season
-    for (const [seasonKey, seasonSummary] of Object.entries(summary ?? {})) {
+    const summarySeasons = new Set<number>();
+    for (const [seasonKey, seasonSummary] of Object.entries(summary)) {
       if (SUMMARY_KEYS.has(seasonKey)) continue;
-      const season = Number(seasonKey);
-      if (!Number.isInteger(season) || !seasonSummary || typeof seasonSummary !== 'object') {
+      const season = seasonNumber(seasonKey);
+      if (season === null || !seasonSummary || typeof seasonSummary !== 'object') continue;
+      if (summarySeasons.has(season)) {
+        skip('season summary', `${showId} ${seasonKey}`);
         continue;
       }
+      summarySeasons.add(season);
       const { te, tw, td, tf } = seasonSummary as LegacySeasonSummary;
       seasonSummaryRows.push({
         showId,
         season,
-        totalEpisodes: te ?? 0,
-        watched: tw ?? 0,
-        downloaded: td ?? 0,
-        favorited: tf ?? 0,
+        totalEpisodes: int(te) ?? 0,
+        watched: int(tw) ?? 0,
+        downloaded: int(td) ?? 0,
+        favorited: int(tf) ?? 0,
       });
     }
 
     //~ Episode States - sparse, only keep episodes with a flag set
-    for (const [seasonKey, season] of Object.entries(legacyAttributes[showId]?.seasons ?? {})) {
-      const seasonNumber = Number(seasonKey);
-      if (!Number.isInteger(seasonNumber) || !season) continue;
-      for (const [episodeKey, episode] of Object.entries(season.episodes ?? {})) {
-        const episodeNumber = Number(episodeKey);
-        if (!Number.isInteger(episodeNumber) || !episode) continue;
+    const episodeKeys = new Set<string>();
+    for (const [seasonKey, season] of Object.entries(asRecord(attributes.seasons))) {
+      const seasonNum = seasonNumber(seasonKey);
+      if (seasonNum === null || !season || typeof season !== 'object') continue;
+      for (const [episodeKey, episode] of Object.entries(asRecord(season.episodes))) {
+        const episodeNum = seasonNumber(episodeKey);
+        if (episodeNum === null || !episode || typeof episode !== 'object') continue;
         const watched = !!episode.w;
         const downloaded = !!episode.d;
         const favorited = !!episode.f;
         if (!watched && !downloaded && !favorited) continue;
+        const episodeId = `${seasonNum}-${episodeNum}`;
+        if (episodeKeys.has(episodeId)) {
+          skip('episode', `${showId} S${seasonKey}E${episodeKey}`);
+          continue;
+        }
+        episodeKeys.add(episodeId);
         episodeRows.push({
           showId,
-          season: seasonNumber,
-          episode: episodeNumber,
+          season: seasonNum,
+          episode: episodeNum,
           watched,
           downloaded,
           favorited,
-          watchedAt: watched && episode.dw ? episode.dw : null,
+          watchedAt: watched ? int(episode.dw) || null : null,
         });
       }
     }
   }
 
   //~ Notification history - only for shows that still exist
-  const showIds = new Set(showRows.map((show) => show.id));
-  const notificationRows: (typeof notificationHistory.$inferInsert)[] = Object.entries(
-    data.notificationHistory ?? {}
-  )
-    .filter(([showId, record]) => showIds.has(showId) && record)
-    .map(([showId, record]) => ({
+  const notificationRows: (typeof notificationHistory.$inferInsert)[] = [];
+  for (const [showId, record] of Object.entries(asRecord(data.notificationHistory))) {
+    if (!showIds.has(showId)) continue;
+    const season = int(record?.season);
+    const episode = int(record?.episode);
+    if (season === null || episode === null) {
+      skip('notification record', showId);
+      continue;
+    }
+    notificationRows.push({
       showId,
-      season: record.season,
-      episode: record.episode,
-      dateSent: record.dateSent ?? null,
-      dateChecked: record.dateChecked ?? null,
-      dateLastNotify: record.dateLastNotify ?? null,
-      text: record.text ?? '',
-      otherInfo: record.otherInfo ?? null,
-    }));
+      season,
+      episode,
+      dateSent: int(record.dateSent),
+      dateChecked: int(record.dateChecked),
+      dateLastNotify: int(record.dateLastNotify),
+      text: text(record.text) ?? '',
+      otherInfo: text(record.otherInfo),
+    });
+  }
 
   insertChunked(db, tags, tagRows);
   insertChunked(db, shows, showRows);
@@ -292,22 +329,36 @@ const writeLegacyData = (db: Db, data: LegacyData): LegacyImportCounts => {
     showGenres: genreRows.length,
     showWatchProviders: providerRows.length,
     notificationHistory: notificationRows.length,
+    skipped,
   };
 };
 
 //# -------------------------------------------------
 //# Helpers
 //# -------------------------------------------------
-const validNumber = (value: number | undefined) =>
-  typeof value === 'number' && Number.isFinite(value) ? Math.round(value) : null;
-
-const dedupeBy = <T>(items: T[], getKey: (item: T) => string) => {
-  const seen = new Set<string>();
-  return items.filter((item) => {
-    if (!item) return false;
-    const key = getKey(item);
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
+//~ Legacy values are untyped JSON, so every value is checked before it becomes a column.
+//~ A malformed value becomes null/default rather than a constraint error that fails the import.
+const int = (value: unknown): number | null => {
+  const number = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
+  return typeof number === 'number' && Number.isFinite(number) ? Math.round(number) : null;
 };
+
+const text = (value: unknown): string | null => {
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+  return null;
+};
+
+const bool = (value: unknown): boolean | null => (typeof value === 'boolean' ? value : null);
+
+// Season and episode keys: whole numbers, 0 or more ("1", "01")
+const seasonNumber = (key: string): number | null => {
+  const number = Number(key);
+  return key.trim() !== '' && Number.isInteger(number) && number >= 0 ? number : null;
+};
+
+// Legend can persist numeric keys as objects or (sparse) arrays; both work with Object.entries
+const asRecord = <T = any>(value: unknown): Record<string, T> =>
+  value && typeof value === 'object' ? (value as Record<string, T>) : {};
+
+const asArray = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
