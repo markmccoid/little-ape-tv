@@ -29,12 +29,14 @@ describe('shows', () => {
       id: '10',
       name: 'Andor',
       posterUrl: 'p.jpg',
+      overview: 'A thief becomes a rebel.',
       genres: ['Drama', 'Sci-Fi', 'Drama'],
     });
     expect(selectShow(db, '10')).toMatchObject({
       id: '10',
       name: 'Andor',
       posterUrl: 'p.jpg',
+      overview: 'A thief becomes a rebel.',
       userRating: 0,
       favoritedAt: null,
       trackAndNotify: true,
@@ -53,12 +55,14 @@ describe('shows', () => {
       name: 'Andor (2022)',
       posterUrl: 'tmdb.jpg',
       showStatus: 'Ended',
+      overview: 'Season two.',
       genres: ['Sci-Fi'],
     });
     expect(selectShow(db, '10')).toMatchObject({
       name: 'Andor (2022)',
       posterUrl: 'mine.jpg',
       showStatus: 'Ended',
+      overview: 'Season two.',
       genres: ['Sci-Fi'],
     });
     // A show that is not saved is not created

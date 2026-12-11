@@ -19,6 +19,7 @@ export type ShowDetailsInput = {
   tvdbId?: number;
   posterUrl?: string;
   backdropUrl?: string;
+  overview?: string;
   avgEpisodeRunTime?: number;
   showStatus?: string;
   imdbEpisodesUrl?: string;
@@ -115,6 +116,7 @@ export const insertShow = (db: Db, input: ShowDetailsInput) => {
         tvdbId: input.tvdbId ?? null,
         posterUrl: input.posterUrl ?? null,
         backdropUrl: input.backdropUrl ?? null,
+        overview: input.overview ?? null,
         avgEpisodeRunTime: input.avgEpisodeRunTime ?? null,
         showStatus: input.showStatus ?? null,
         imdbEpisodesUrl: input.imdbEpisodesUrl ?? null,
@@ -137,6 +139,7 @@ export const refreshShowDetails = (db: Db, input: ShowDetailsInput) => {
       .update(shows)
       .set({
         name: input.name,
+        overview: input.overview ?? null,
         imdbId: input.imdbId ?? null,
         tvdbId: input.tvdbId ?? null,
         showStatus: input.showStatus ?? null,

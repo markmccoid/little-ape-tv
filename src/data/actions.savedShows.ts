@@ -217,6 +217,7 @@ const toShowDetailsInput = (data: TVShowDetails): ShowDetailsInput => ({
   tvdbId: data.tvdbId,
   posterUrl: data.posterURL,
   backdropUrl: data.backdropURL,
+  overview: data.overview,
   avgEpisodeRunTime: data.avgEpisodeRunTime,
   showStatus: data.status,
   imdbEpisodesUrl: data.imdbEpisodesURL,

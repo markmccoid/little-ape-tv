@@ -15,6 +15,7 @@ import type { ShowListItem } from '~/db/showList';
 import ShowItemBottom from './ShowItemBottom';
 import ShowItemTop from './ShowItemTop';
 import { settings$ } from '~/store/store-settings';
+import { prefetchShowDetails } from '~/data/query.shows';
 import { set } from 'lodash';
 const missingPosterURI = require('../../../../assets/missingPoster.png');
 
@@ -77,6 +78,9 @@ const ScrollerMain = ({ show, showId, imageWidth, imageHeight, index, scrollX }:
                 height: imageHeight,
               }}
               className="overflow-hidden rounded-lg border-hairline"
+              // Start the TMDB details request on touch-down so it is usually back
+              // by the time TV Detail mounts
+              onPressIn={() => prefetchShowDetails(showId)}
               onLongPress={() =>
                 router.push({
                   pathname: `/seasonslistmodal`,
