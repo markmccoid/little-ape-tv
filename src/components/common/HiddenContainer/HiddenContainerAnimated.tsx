@@ -84,13 +84,17 @@ const HiddenContainerAnimated: React.FC<Props> = ({
         },
         style,
       ]}>
-      {/* Measurement container */}
-      <View
-        ref={contentRef}
-        onLayout={measureContent}
-        style={{ position: 'absolute', opacity: 0, zIndex: -1 }}>
-        {children}
-      </View>
+      {/* Measurement container: only until the height is known.  Once measured, any later
+          layout was ignored anyway, and keeping it mounted rendered every child twice
+          (and put a second, invisible zoom source in the tree for each card). */}
+      {!isContentMeasured && (
+        <View
+          ref={contentRef}
+          onLayout={measureContent}
+          style={{ position: 'absolute', opacity: 0, zIndex: -1 }}>
+          {children}
+        </View>
+      )}
 
       {/* Header/Toggle section */}
       <Pressable

@@ -1,72 +1,98 @@
+import * as Notifications from 'expo-notifications';
+
+import { reTagSearch } from './actions.savedShows';
+import {
+  BACKUP_VERSION,
+  databaseSectionsOf,
+  normalizeSections,
+  parseBackupFile,
+  pickBackupSettings,
+  sanitizeSavedFilters,
+  type BackupFile,
+  type BackupSection,
+} from './backupFormat';
 import { dbKeys } from './dbKeys';
 
-import { exportDatabase, restoreDatabase, type DatabaseBackup } from '~/db/backup';
+import { exportDatabase, restoreDatabase } from '~/db/backup';
 import { getDb } from '~/db/client';
-import {
-  exportFilterCriteria,
-  importFilterCriteria,
-  type SavedFilter,
-} from '~/store/store-filterCriteria';
-import { settings$, type Settings } from '~/store/store-settings';
+import { resetNotifySchedule } from '~/db/notifications';
+import { selectTags } from '~/db/tags';
+import { exportFilterCriteria, importFilterCriteria } from '~/store/store-filterCriteria';
+import { settings$ } from '~/store/store-settings';
+import { checkForShowUpdatesAndNotify } from '~/utils/backgroundTasks';
 import { queryClient } from '~/utils/queryClient';
 
+export {
+  BACKUP_SECTIONS,
+  SECTION_INFO,
+  backupFileName,
+  backupSummary,
+  normalizeSections,
+  parseBackupFile,
+  type BackupFile,
+  type BackupSection,
+} from './backupFormat';
+
 //~ -----------------------------------------------
-//~ v2 backup file: the SQLite show data plus settings and Saved Filters.
-//~ v1 files (the old Legend State export) are not accepted.
+//~ Backup file with the Backup Sections the user picked (see backupFormat.ts)
 //~ -----------------------------------------------
-export const BACKUP_VERSION = 2;
-
-// The background run log is a diagnostic for this device, so it is not backed up.
-// notificationHistory is the pre-SQLite copy still sitting in the persisted settings
-// (read by the legacy re-import until it is removed); history now lives in the database.
-const EXCLUDED_SETTINGS = ['backgroundRunLog', 'notificationHistory'];
-type BackupSettings = Omit<Settings, 'backgroundRunLog'>;
-
-const pickBackupSettings = (settings: Record<string, unknown>) =>
-  Object.fromEntries(
-    Object.entries(settings).filter(([key]) => !EXCLUDED_SETTINGS.includes(key))
-  ) as BackupSettings;
-
-export type BackupFile = {
-  app: 'little-ape-tv';
-  version: typeof BACKUP_VERSION;
-  exportedAt: string;
-  settings: BackupSettings;
-  savedFilters: SavedFilter[];
-  data: DatabaseBackup;
-};
-
-export const createBackup = (): BackupFile => {
-  const settings = pickBackupSettings(settings$.peek());
+export const createBackup = (chosen: Iterable<BackupSection>): BackupFile => {
+  const sections = normalizeSections(chosen);
+  if (sections.length === 0) throw new Error('Choose at least one thing to export.');
   return {
     app: 'little-ape-tv',
     version: BACKUP_VERSION,
     exportedAt: new Date().toISOString(),
-    settings,
-    savedFilters: exportFilterCriteria().savedFilters,
-    data: exportDatabase(getDb()),
+    sections,
+    data: exportDatabase(getDb(), databaseSectionsOf(sections)),
+    settings: sections.includes('settings') ? pickBackupSettings(settings$.peek()) : undefined,
+    savedFilters: sections.includes('savedFilters')
+      ? exportFilterCriteria().savedFilters
+      : undefined,
   };
 };
 
-export const backupFileName = () =>
-  `little-ape-tv-backup-${new Date().toISOString().slice(0, 10)}.json`;
+export type ImportResult = {
+  sections: BackupSection[];
+  shows: number;
+  episodeStates: number;
+  tags: number;
+};
 
-//~ Replaces all show data, settings and Saved Filters with the backup's.
+//~ Replaces the chosen sections with the backup's; everything else is left alone.
 //~ The show data is restored first, in one transaction, so a bad file changes nothing.
-export const restoreBackup = (file: unknown) => {
-  const backup = file as Partial<BackupFile> | undefined;
-  if (backup?.version !== BACKUP_VERSION || !backup.data) {
-    throw new Error(
-      backup?.version
-        ? `Backup version ${backup.version} is not supported (expected ${BACKUP_VERSION}).`
-        : 'This is not a v2 Little Ape TV backup.'
-    );
-  }
-  const counts = restoreDatabase(getDb(), backup.data);
-  if (backup.settings) {
+export const restoreBackup = async (
+  file: unknown,
+  chosen: Iterable<BackupSection>
+): Promise<ImportResult> => {
+  const backup = parseBackupFile(file);
+  const sections = normalizeSections(chosen).filter((section) => backup.sections.includes(section));
+  if (sections.length === 0) throw new Error('Nothing selected to import.');
+
+  const db = getDb();
+  const dbSections = databaseSectionsOf(sections);
+  const counts = dbSections.length
+    ? restoreDatabase(db, backup.data, dbSections)
+    : { shows: 0, episodeStates: 0, tags: 0 };
+
+  if (sections.includes('settings') && backup.settings) {
     settings$.set({ ...settings$.peek(), ...pickBackupSettings(backup.settings) });
   }
-  if (backup.savedFilters) importFilterCriteria({ savedFilters: backup.savedFilters });
+  if (sections.includes('savedFilters') && backup.savedFilters) {
+    const tagIds = selectTags(db).map((tag) => tag.id);
+    importFilterCriteria({ savedFilters: sanitizeSavedFilters(backup.savedFilters, tagIds) });
+  }
+
   queryClient.invalidateQueries({ queryKey: dbKeys.all });
-  return counts;
+  if (sections.includes('shows')) {
+    reTagSearch();
+    // The imported notification bookkeeping describes the device that made the backup.
+    // Start this device's Episode Notifications over for the new set of shows.
+    await Notifications.cancelAllScheduledNotificationsAsync();
+    resetNotifySchedule(db);
+    checkForShowUpdatesAndNotify().catch((error) =>
+      console.error('Notification check after import failed:', error)
+    );
+  }
+  return { sections, ...counts };
 };

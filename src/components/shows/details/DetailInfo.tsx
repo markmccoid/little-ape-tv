@@ -39,7 +39,12 @@ const DetailInfo = ({ data }: Props) => {
           <LabelTextDisplay label="First:" text={data?.firstAirDate?.formatted} />
         </View>
       </ScrollView>
-      <Text>{`${data?.numberOfSeasons} Seasons / ${data?.numberOfEpisodes} Episodes`}</Text>
+      {/* Blank (not "undefined") while only the saved placeholder is showing */}
+      <Text>
+        {data?.numberOfSeasons != null
+          ? `${data.numberOfSeasons} Seasons / ${data.numberOfEpisodes} Episodes`
+          : ' '}
+      </Text>
       {/* <Text>{data?.genres?.map((el) => el)}</Text> */}
       <ScrollView
         horizontal

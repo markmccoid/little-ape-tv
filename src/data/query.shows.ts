@@ -62,6 +62,45 @@ const toSavedShowOverlay = (showId: number, show: SavedShowDetail | null): Saved
   ) as SavedShowOverlay;
 };
 
+//~ Runs fn once the JS thread is free, so the work lands after the screen has drawn.
+//~ A setTimeout(0) is not enough: React Query hands results to components on its own
+//~ setTimeout(0), and anything queued from inside a queryFn would run before it.
+const runWhenIdle = (fn: () => void) => {
+  if (typeof requestIdleCallback === 'function') {
+    requestIdleCallback(fn, { timeout: 2000 });
+  } else {
+    setTimeout(fn, 250);
+  }
+};
+
+//~ One definition of the detail query, so a prefetch (on press-in from a show card)
+//~ fills exactly the cache entry the TV Detail screen reads.
+//~ 'images' is not appended: nothing on the detail screen reads it (the poster picker
+//~ fetches its own), and it was about a third of the response.
+export const showDetailsQueryOptions = (showId: number, isStoredLocally: boolean) => ({
+  queryKey: ['showdetails', showId, isStoredLocally],
+  queryFn: async (): Promise<Partial<TVShowDetails> & Partial<SavedShowOverlay>> => {
+    const showDetails = await tvGetShowDetails(showId, ['recommendations', 'videos', 'credits']);
+    const data = showDetails.data;
+    // Keep the saved copy of the TMDB fields current.  This writes SQLite and refreshes
+    // every SQLite-backed query (the Home list included), so wait until the detail
+    // screen has drawn with this data rather than delaying it.
+    if (isStoredLocally) {
+      runWhenIdle(() => {
+        eventDispatcher.emit(EventName.UpdateSavedShowDetail, showId.toString(), data);
+      });
+    }
+    return { ...data };
+  },
+});
+
+//~ Start fetching a show's details before its screen opens (call on press-in).
+export const prefetchShowDetails = (showId: number | string) => {
+  const id = typeof showId === 'string' ? parseInt(showId) : showId;
+  if (!id) return;
+  queryClient.prefetchQuery(showDetailsQueryOptions(id, isShowSaved(id.toString())));
+};
+
 export const useShowDetails = (showId: number) => {
   const savedShow = useSavedShow(showId.toString());
   const overlay = toSavedShowOverlay(showId, savedShow);
@@ -70,27 +109,18 @@ export const useShowDetails = (showId: number) => {
     ? ({
         ...overlay,
         name: savedShow.name,
+        // Saved shows keep their description (filled when added or refreshed on a view)
+        overview: savedShow.overview ?? undefined,
         backdropURL: savedShow.backdropUrl ?? undefined,
         genres: savedShow.genres,
+        status: savedShow.showStatus ?? undefined,
+        imdbId: savedShow.imdbId ?? undefined,
+        imdbURL: savedShow.imdbId ? `https://www.imdb.com/title/${savedShow.imdbId}` : undefined,
       } as Partial<TVShowDetails> & SavedShowOverlay)
     : undefined;
 
   const { data, ...rest } = useQuery<Partial<TVShowDetails> & Partial<SavedShowOverlay>, Error>({
-    queryKey: ['showdetails', showId, overlay.isStoredLocally],
-    queryFn: async () => {
-      const showDetails = await tvGetShowDetails(showId, [
-        'recommendations',
-        'videos',
-        'images',
-        'credits',
-      ]);
-      const data = showDetails.data;
-      // Keep the saved copy of the TMDB fields current
-      if (overlay.isStoredLocally) {
-        eventDispatcher.emit(EventName.UpdateSavedShowDetail, showId.toString(), data);
-      }
-      return { ...data };
-    },
+    ...showDetailsQueryOptions(showId, overlay.isStoredLocally),
     placeholderData: placeholder,
   });
   // Merge the saved fields outside the query so local changes show immediately

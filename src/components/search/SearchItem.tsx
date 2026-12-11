@@ -9,6 +9,7 @@ import { search$ } from '~/store/store-search';
 import { use$ } from '@legendapp/state/react';
 import { settings$ } from '~/store/store-settings';
 import { useSavedPosterUrl } from '~/data/query.savedShows';
+import { prefetchShowDetails } from '~/data/query.shows';
 import { getNoImageFound2 } from '~/utils/utils';
 import ShowImage from '../common/ShowImage';
 
@@ -29,7 +30,9 @@ const SearchItem = ({ searchItem, numColumns }: Props) => {
           into it on dismiss (iOS only; a plain push elsewhere). */}
       <Link href={{ pathname: '/[showid]', params: { showid: searchItem.id } }} asChild>
         <Link.AppleZoom>
-          <Pressable className="rounded-lg border-green-600">
+          <Pressable
+            className="rounded-lg border-green-600"
+            onPressIn={() => prefetchShowDetails(searchItem.id)}>
             <View
               style={{
                 width: imageWidth,

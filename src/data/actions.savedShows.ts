@@ -176,7 +176,7 @@ type SearchPages = InfiniteData<{
   results: TVSearchResultItem[];
 }>;
 //~ Update the cached search results after a show is added or removed
-const reTagSearch = () => {
+export const reTagSearch = () => {
   const showIds = new Set(selectSavedShowIds(getDb()));
   queryClient.setQueryData(
     ['searchByTitle', search$.searchVal.peek() || 'discover'],
@@ -217,6 +217,7 @@ const toShowDetailsInput = (data: TVShowDetails): ShowDetailsInput => ({
   tvdbId: data.tvdbId,
   posterUrl: data.posterURL,
   backdropUrl: data.backdropURL,
+  overview: data.overview,
   avgEpisodeRunTime: data.avgEpisodeRunTime,
   showStatus: data.status,
   imdbEpisodesUrl: data.imdbEpisodesURL,

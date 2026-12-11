@@ -184,12 +184,12 @@ export const saveJSONToFiles = async (dataObject: any, fileName = 'sample-data.j
     }
 
     // Share the file to the iOS Files app
+    // shareAsync resolves the same way whether the user saved or cancelled,
+    // so the share sheet is the only confirmation.
     await Sharing.shareAsync(file.uri, {
       UTI: 'public.json', // Universal Type Identifier for JSON files
       mimeType: 'application/json',
     });
-
-    Alert.alert('Success', 'JSON file saved successfully!');
   } catch (error) {
     console.error('Error saving JSON file:', error);
     const message = error instanceof Error ? error.message : String(error);

@@ -21,6 +21,8 @@ export const shows = sqliteTable(
     name: text('name').notNull(),
     posterUrl: text('poster_url'),
     backdropUrl: text('backdrop_url'),
+    // TMDB description, so TV Detail can show it before the details request returns
+    overview: text('overview'),
     showStatus: text('show_status'),
     avgEpisodeRunTime: integer('avg_episode_run_time'),
     firstAirDate: integer('first_air_date'),
