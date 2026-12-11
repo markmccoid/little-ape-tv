@@ -2,7 +2,7 @@ import { View, Text, Dimensions, Pressable, TouchableOpacity } from 'react-nativ
 import React, { useEffect } from 'react';
 import { TVSearchResultItem } from '@markmccoid/tmdb_api';
 import { Image } from 'expo-image';
-import { Link, useRouter } from 'expo-router';
+import { Link } from 'expo-router';
 import SearchItemButtonAnim from './SearchItemButtonAnim';
 import useImageSize from '~/utils/useImageSize';
 import { search$ } from '~/store/store-search';
@@ -21,30 +21,31 @@ type Props = {
   numColumns: 2 | 3;
 };
 const SearchItem = ({ searchItem, numColumns }: Props) => {
-  const router = useRouter();
   const posterURL = useSavedPosterUrl(searchItem.id.toString());
   const { imageHeight, imageWidth } = useImageSize(numColumns);
   return (
     <View className="mb-[25]">
-      {/* <Link href={{ pathname: `/[showid]`, params: { showid: searchItem.id }, key={searchItem.id} }}> */}
-      <Pressable
-        onPress={() => router.push({ pathname: `/[showid]`, params: { showid: searchItem.id } })}
-        className="rounded-lg border-green-600">
-        <View
-          style={{
-            width: imageWidth,
-          }}
-          className="overflow-hidden rounded-lg border-hairline">
-          <ShowImage
-            title={searchItem.name}
-            posterURL={posterURL || searchItem.posterURL}
-            imageWidth={imageWidth}
-            imageHeight={imageHeight}
-            resizeMode="contain"
-          />
-        </View>
-      </Pressable>
-      {/* </Link> */}
+      {/* The poster is the zoom source: TV Detail grows out of it and shrinks back
+          into it on dismiss (iOS only; a plain push elsewhere). */}
+      <Link href={{ pathname: '/[showid]', params: { showid: searchItem.id } }} asChild>
+        <Link.AppleZoom>
+          <Pressable className="rounded-lg border-green-600">
+            <View
+              style={{
+                width: imageWidth,
+              }}
+              className="overflow-hidden rounded-lg border-hairline">
+              <ShowImage
+                title={searchItem.name}
+                posterURL={posterURL || searchItem.posterURL}
+                imageWidth={imageWidth}
+                imageHeight={imageHeight}
+                resizeMode="contain"
+              />
+            </View>
+          </Pressable>
+        </Link.AppleZoom>
+      </Link>
       {/* Title and Add/Remove Button */}
       <SearchItemButtonAnim searchItem={searchItem} />
     </View>

@@ -1,4 +1,12 @@
-import { View, Text, StyleSheet, Dimensions, Pressable, FlatList } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  Dimensions,
+  Pressable,
+  FlatList,
+  ActivityIndicator,
+} from 'react-native';
 import React, { useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
 import { usePersonDetails } from '~/data/query.shows';
 import { reTagPersonShows } from '~/data/actions.savedShows';
@@ -24,6 +32,10 @@ const { width: screenWidth, height } = Dimensions.get('window');
 type Props = {
   personId: string;
   currentShowId: string;
+  // From the cast card that opened this screen, so the header (and the zoom
+  // target photo) can render before the person's details load.
+  personName?: string;
+  personImage?: string;
 };
 
 // Define constants for header height animation
@@ -34,7 +46,7 @@ const HEADER_SCROLL_DISTANCE = HEADER_MAX_HEIGHT - HEADER_MIN_HEIGHT;
 // Create animated FlatList component
 const AnimatedFlatList = Animated.createAnimatedComponent(FlatList);
 
-const PersonContainer = ({ personId, currentShowId }: Props) => {
+const PersonContainer = ({ personId, currentShowId, personName, personImage }: Props) => {
   const { colors } = useCustomTheme();
   const { data, isLoading } = usePersonDetails(personId);
   const navigation = useNavigation();
@@ -79,9 +91,8 @@ const PersonContainer = ({ personId, currentShowId }: Props) => {
   });
 
   useLayoutEffect(() => {
-    if (!data) return;
     const options: NativeStackNavigationOptions = {
-      title: data?.personDetails.name || personId,
+      title: data?.personDetails.name || personName || '',
       headerLeft: () => <BackHeaderButton />,
       headerRight: () => (
         <Pressable onPress={() => setResultCols((prev) => (prev === 2 ? 3 : 2))}>
@@ -238,8 +249,9 @@ const PersonContainer = ({ personId, currentShowId }: Props) => {
 
   // List empty component
   const ListEmptyComponent = useCallback(() => {
+    if (isLoading) return <ActivityIndicator className="mt-4" />;
     return <Text>No {viewState === 'tv' ? 'TV shows' : 'movies'} available</Text>;
-  }, [viewState]);
+  }, [viewState, isLoading]);
 
   // Create ListHeaderComponent to maintain spacing
   const ListHeaderComponent = useCallback(() => {
@@ -280,8 +292,6 @@ const PersonContainer = ({ personId, currentShowId }: Props) => {
     [viewState]
   );
 
-  if (isLoading || !data) return null;
-
   return (
     <View className="flex-1">
       <View>
@@ -299,7 +309,8 @@ const PersonContainer = ({ personId, currentShowId }: Props) => {
           style={[animatedHeaderStyle, { backgroundColor: `${colors.button}77` }]}
           className="absolute left-0 right-0 top-0 z-10 border-b-hairline border-b-primary">
           <PersonProfile
-            personInfo={data.personDetails}
+            personInfo={data?.personDetails}
+            personImage={personImage}
             scrollY={scrollY}
             headerHeight={HEADER_MAX_HEIGHT}
           />

@@ -11,15 +11,21 @@ import Animated, {
 import { getNoImageFound } from '~/utils/utils';
 import { useCustomTheme } from '~/utils/customColorTheme';
 import * as Linking from 'expo-linking';
+import { Link } from 'expo-router';
 
 type Props = {
-  personInfo: getPersonDetails_typedef['data'];
+  // Undefined while the person's details load.
+  personInfo: getPersonDetails_typedef['data'] | undefined;
+  // Photo from the cast card that opened the screen; shown right away so the
+  // zoom lands on it, and kept after load so the image doesn't swap.
+  personImage?: string;
   scrollY: SharedValue<number>;
   headerHeight: number;
 };
 const AnimatedImage = Animated.createAnimatedComponent(Image);
-const PersonProfile = ({ personInfo, scrollY, headerHeight }: Props) => {
-  const profileURL = personInfo?.profileImage ?? getNoImageFound();
+const PersonProfile = ({ personInfo, personImage, scrollY, headerHeight }: Props) => {
+  const profileURL =
+    personImage ?? personInfo?.profileImage ?? (personInfo ? getNoImageFound() : undefined);
   const { colors } = useCustomTheme();
 
   const animatedProfileStyle = useAnimatedStyle(() => {
@@ -52,6 +58,7 @@ const PersonProfile = ({ personInfo, scrollY, headerHeight }: Props) => {
     <View className="flex-row px-1 pt-[8]">
       <Pressable
         onPress={() => {
+          if (!personInfo?.imdbId) return;
           Linking.openURL(`https://www.imdb.com/name/${personInfo.imdbId}/`);
         }}>
         <Animated.View
@@ -63,15 +70,19 @@ const PersonProfile = ({ personInfo, scrollY, headerHeight }: Props) => {
               overflow: 'hidden',
             },
           ]}>
-          <AnimatedImage
-            source={profileURL}
-            style={{ width: '100%', height: '100%' }}
-            contentFit="cover"
-          />
+          {/* Landing spot for the zoom from a cast card (iOS only; does nothing
+              when the screen wasn't opened from a Link.AppleZoom source). */}
+          <Link.AppleZoomTarget>
+            <AnimatedImage
+              source={profileURL}
+              style={{ width: '100%', height: '100%' }}
+              contentFit="cover"
+            />
+          </Link.AppleZoomTarget>
         </Animated.View>
       </Pressable>
       <ScrollView className="" contentContainerClassName="pb-5">
-        <Text className="flex-1 px-1">{personInfo.biography}</Text>
+        <Text className="flex-1 px-1">{personInfo?.biography}</Text>
       </ScrollView>
     </View>
   );

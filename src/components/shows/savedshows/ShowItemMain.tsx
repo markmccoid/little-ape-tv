@@ -9,7 +9,7 @@ import Animated, {
   SharedValue,
   useAnimatedStyle,
 } from 'react-native-reanimated';
-import { useRouter } from 'expo-router';
+import { Link, useRouter } from 'expo-router';
 import { use$ } from '@legendapp/state/react';
 import type { ShowListItem } from '~/db/showList';
 import ShowItemBottom from './ShowItemBottom';
@@ -67,27 +67,30 @@ const ScrollerMain = ({ show, showId, imageWidth, imageHeight, index, scrollX }:
 
         // className="rounded-lg border-hairline border-primary active:border-hairline"
       >
-        <Pressable
-          style={{
-            width: imageWidth,
-            height: imageHeight,
-          }}
-          className="overflow-hidden rounded-lg border-hairline"
-          onLongPress={() =>
-            router.push({
-              pathname: `/seasonslistmodal`,
-              params: { showid: parseInt(showId) },
-            })
-          }
-          onPress={() =>
-            router.push({ pathname: `/[showid]`, params: { showid: parseInt(showId) } })
-          }>
-          <Image
-            source={localPoster || missingPosterURI}
-            contentFit="cover"
-            style={{ width: imageWidth, height: imageHeight }}
-          />
-        </Pressable>
+        {/* The poster is the zoom source: TV Detail grows out of it and shrinks back
+            into it on dismiss (iOS only; a plain push elsewhere). */}
+        <Link href={{ pathname: '/[showid]', params: { showid: showId } }} asChild>
+          <Link.AppleZoom>
+            <Pressable
+              style={{
+                width: imageWidth,
+                height: imageHeight,
+              }}
+              className="overflow-hidden rounded-lg border-hairline"
+              onLongPress={() =>
+                router.push({
+                  pathname: `/seasonslistmodal`,
+                  params: { showid: parseInt(showId) },
+                })
+              }>
+              <Image
+                source={localPoster || missingPosterURI}
+                contentFit="cover"
+                style={{ width: imageWidth, height: imageHeight }}
+              />
+            </Pressable>
+          </Link.AppleZoom>
+        </Link>
       </View>
       {/* Make pressable to expand to show details? */}
       {/* <View className="absolute bottom-[-15] w-full flex-row justify-between rounded-b-lg border-hairline bg-green-800 p-1">

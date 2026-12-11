@@ -3,6 +3,7 @@ import React from 'react';
 import { TVShowDetails } from '@markmccoid/tmdb_api';
 import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
+import { Link } from 'expo-router';
 import { toggleFavoriteShow, updateShowNotify } from '~/data/actions.savedShows';
 import type { SavedShowOverlay } from '~/data/query.shows';
 import { AnimatePresence, MotiView } from 'moti';
@@ -68,14 +69,20 @@ const DetailHeader = ({ showData, isLoading = false }: Props) => {
             source={showData?.posterURL}
             style={{ width: width / 2.3, height: (width / 2.3) * 1.5 }}
           /> */}
-          <ShowImage
-            posterURL={showData?.posterURL}
-            title={showData.name || ''}
-            imageWidth={width / 2.3}
-            imageHeight={(width / 2.3) * 1.5}
-            resizeMode="contain"
-            isLoading={isLoading}
-          />
+          {/* Landing spot for the zoom from a show card (iOS only; does nothing
+              when the screen wasn't opened from a Link.AppleZoom source). */}
+          <Link.AppleZoomTarget>
+            <View>
+              <ShowImage
+                posterURL={showData?.posterURL}
+                title={showData.name || ''}
+                imageWidth={width / 2.3}
+                imageHeight={(width / 2.3) * 1.5}
+                resizeMode="contain"
+                isLoading={isLoading}
+              />
+            </View>
+          </Link.AppleZoomTarget>
         </DetailContextMenu>
       </View>
     </View>
