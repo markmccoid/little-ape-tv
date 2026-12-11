@@ -7,11 +7,13 @@ import { settings$ } from '~/store/store-settings';
 import { ScrollView } from 'moti';
 import SetNotificationTime from '~/components/settings/notifications/SetNotificationTime';
 import NotificationList from '~/components/settings/notifications/NotificationList';
+import NotifyOffList from '~/components/settings/notifications/NotifyOffList';
 
 const schedulednotifications = () => {
   return (
     <View className="flex-1">
       <SetNotificationTime />
+      <NotifyOffList />
       <NotificationList />
     </View>
   );

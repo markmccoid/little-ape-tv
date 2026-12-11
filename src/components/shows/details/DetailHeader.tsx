@@ -3,11 +3,13 @@ import React from 'react';
 import { TVShowDetails } from '@markmccoid/tmdb_api';
 import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
-import { toggleFavoriteShow } from '~/data/actions.savedShows';
+import { Link } from 'expo-router';
+import { toggleFavoriteShow, updateShowNotify } from '~/data/actions.savedShows';
 import type { SavedShowOverlay } from '~/data/query.shows';
 import { AnimatePresence, MotiView } from 'moti';
 import DetailContextMenu from '~/components/zeego/DetailContextMenu';
 import ShowImage from '~/components/common/ShowImage';
+import { isFinishedStatus } from '~/db/notifications';
 
 const { width, height } = Dimensions.get('window');
 type Props = {
@@ -37,6 +39,25 @@ const DetailHeader = ({ showData, isLoading = false }: Props) => {
           </Pressable>
         )}
       </AnimatePresence>
+      {/* Notify toggle: Episode Notifications for this Saved Show.  Hidden until the
+          status is known, and for Ended/Canceled shows, which never notify. */}
+      {showData.isStoredLocally && !!showData.status && !isFinishedStatus(showData.status) && (
+        <Pressable
+          className="absolute left-[-6] top-[-6] z-10 rounded-full border-hairline bg-white p-1"
+          accessibilityRole="switch"
+          accessibilityLabel="Episode notifications"
+          accessibilityState={{ checked: showData.notify !== false }}
+          hitSlop={8}
+          onPress={() => {
+            updateShowNotify(showData.tmdbId as string, showData.notify === false);
+          }}>
+          <SymbolView
+            name={showData.notify === false ? 'bell.slash' : 'bell.fill'}
+            tintColor={showData.notify === false ? 'gray' : '#E2A700'}
+            size={20}
+          />
+        </Pressable>
+      )}
       <View className="overflow-hidden  rounded-xl">
         {/* Zeego Dropdown Menu Wrapped around Image*/}
         <DetailContextMenu
@@ -48,14 +69,20 @@ const DetailHeader = ({ showData, isLoading = false }: Props) => {
             source={showData?.posterURL}
             style={{ width: width / 2.3, height: (width / 2.3) * 1.5 }}
           /> */}
-          <ShowImage
-            posterURL={showData?.posterURL}
-            title={showData.name || ''}
-            imageWidth={width / 2.3}
-            imageHeight={(width / 2.3) * 1.5}
-            resizeMode="contain"
-            isLoading={isLoading}
-          />
+          {/* Landing spot for the zoom from a show card (iOS only; does nothing
+              when the screen wasn't opened from a Link.AppleZoom source). */}
+          <Link.AppleZoomTarget>
+            <View>
+              <ShowImage
+                posterURL={showData?.posterURL}
+                title={showData.name || ''}
+                imageWidth={width / 2.3}
+                imageHeight={(width / 2.3) * 1.5}
+                resizeMode="contain"
+                isLoading={isLoading}
+              />
+            </View>
+          </Link.AppleZoomTarget>
         </DetailContextMenu>
       </View>
     </View>

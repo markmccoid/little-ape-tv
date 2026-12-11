@@ -1,23 +1,36 @@
 import * as BackgroundTask from 'expo-background-task';
 import * as TaskManager from 'expo-task-manager';
 import * as Notifications from 'expo-notifications';
-import { tvGetShowDetails } from '@markmccoid/tmdb_api';
-import * as Linking from 'expo-linking';
-import { addDaysToEpoch, formatEpoch, getEpochwithTime } from './utils';
+import { tvGetShowDetails, tvGetShowSeasonDetails } from '@markmccoid/tmdb_api';
+import { formatEpoch, getEpochwithTime } from './utils';
 import { BackgroundRunLog, settings$ } from '~/store/store-settings';
-import dayjs from 'dayjs';
 import { getWatchProviders } from '~/data/query.shows';
 import { Alert } from 'react-native';
 import { dbKeys } from '~/data/dbKeys';
 import { databaseReady, getDb } from '~/db/client';
 import {
   clearWatchProviders,
+  daysUntil,
   markProvidersChecked,
+  nextCheckOffset,
+  planEpisodeNotification,
+  resetNotifySchedule,
+  SCHEDULE_WINDOW_DAYS,
+  seasonEpisodeLabel,
   selectShowsDueForNotifyCheck,
   selectShowsDueForProviderCheck,
   updateNotifyFields,
   upsertNotificationHistory,
+  type NotifyCandidate,
+  type NotifyFields,
 } from '~/db/notifications';
+import type { Db } from '~/db/types';
+import {
+  cancelEpisodeNotification,
+  EPISODE_CATEGORY,
+  episodeNotificationId,
+  registerNotificationCategories,
+} from './episodeNotifications';
 import { queryClient } from './queryClient';
 
 const CHECK_NEW_EPISODES_TASK = 'check-new-episodes';
@@ -26,7 +39,7 @@ const UPDATE_WATCH_PROVIDERS = 'update-watch-providers';
 // Define the background tasks
 TaskManager.defineTask(CHECK_NEW_EPISODES_TASK, async () => {
   try {
-    await checkForShowUpdatesAndNotify();
+    await checkForShowUpdatesAndNotify(BACKGROUND_CHECK_LIMIT);
     return BackgroundTask.BackgroundTaskResult.Success; // Changed return type
   } catch (error) {
     console.error('Background task failed:', error);
@@ -60,115 +73,179 @@ export async function registerBackgroundTask() {
   }
 }
 //~ ------------------------------------------
-//~ Check the Saved Shows that are due (see isDueForNotifyCheck) and schedule a
-//~ notification for a new episode airing within NOTIFICATION_INTERVAL days.
-//~ Runs in the background: writes SQLite directly; the app refreshes its show
+//~ Notification Checks for the Saved Shows that are due (see isDueForNotifyCheck),
+//~ most urgent first, at most `limit` of them.  Each check refreshes the show's
+//~ status and next air date, then schedules, moves or cancels its Episode
+//~ Notification (see planEpisodeNotification).
+//~ Runs in the background too: writes SQLite directly; the app refreshes its show
 //~ queries when it returns to the foreground.
 //~ ------------------------------------------
-export async function checkForShowUpdatesAndNotify() {
+export const BACKGROUND_CHECK_LIMIT = 40;
+export const FOREGROUND_CHECK_LIMIT = 100;
+const FOREGROUND_CHECK_HOURS = 4;
+
+let runningCheck: Promise<void> | undefined;
+let lastCheckEpoch = 0;
+
+export function checkForShowUpdatesAndNotify(limit = FOREGROUND_CHECK_LIMIT) {
+  // A cold start and a foreground return can overlap; share the run
+  if (!runningCheck) {
+    runningCheck = runNotificationChecks(limit).finally(() => {
+      runningCheck = undefined;
+    });
+  }
+  return runningCheck;
+}
+
+//~ Called when the app returns to the foreground
+export const checkForShowUpdatesIfStale = () => {
+  if (getEpochwithTime() - lastCheckEpoch < FOREGROUND_CHECK_HOURS * 3600) return;
+  return checkForShowUpdatesAndNotify(FOREGROUND_CHECK_LIMIT);
+};
+
+async function runNotificationChecks(limit: number) {
   await databaseReady();
+  await registerNotificationCategories();
+  lastCheckEpoch = getEpochwithTime();
   const db = getDb();
-  const currentDate = getEpochwithTime();
   // no time information just date (unix seconds)
   const today = formatEpoch(Date.now());
-  const NOTIFICATION_INTERVAL = 2;
 
-  const eligibleShows = selectShowsDueForNotifyCheck(db, today);
-  for (const show of eligibleShows) {
-    updateNotifyFields(db, show.id, { dateLastNotifyChecked: today });
-  }
-  logBackgroundRun({ numShows: eligibleShows.length, type: 'notify' });
+  const dueShows = selectShowsDueForNotifyCheck(db, today, limit);
+  logBackgroundRun({ numShows: dueShows.length, type: 'notify' });
 
-  for (const show of eligibleShows) {
+  for (const show of dueShows) {
     try {
-      // Default the offset days to 1...we will check everyday until
-      // show has eneded or is inactive.  When inactive check every 7 days
-      updateNotifyFields(db, show.id, { nextNotifyOffset: 1 });
-      const response = await tvGetShowDetails(parseInt(show.id));
-      const { lastAirDate, nextAirDate, lastEpisodeToAir, nextEpisodeToAir } = response.data;
-
-      if (!nextAirDate?.epoch) {
-        // NO Next Air Date -> Set check for 7 days in future
-        updateNotifyFields(db, show.id, { nextNotifyOffset: 7 });
-        upsertNotificationHistory(db, {
-          showId: show.id,
-          season: 0,
-          episode: 0,
-          dateChecked: getEpochwithTime(),
-          dateLastNotify: today,
-          text: 'INACTIVE CHECKING IN 7 DAYS',
-          // FOR TESTING
-          otherInfo: `Status: ${show.showStatus}`,
-        });
-        // Check if the next air date is past the current date + the interval
-      } else if (nextAirDate.epoch > addDaysToEpoch(currentDate, NOTIFICATION_INTERVAL)) {
-        // set the offset date to be on the day of the show
-        const daysUntilNextAir = dayjs.unix(nextAirDate.epoch).diff(dayjs.unix(currentDate), 'day');
-        updateNotifyFields(db, show.id, { nextNotifyOffset: daysUntilNextAir });
-        upsertNotificationHistory(db, {
-          showId: show.id,
-          season: 0,
-          episode: 0,
-          dateChecked: getEpochwithTime(),
-          text: 'NOT IN NOTIFICATION_INTERVAL',
-          // FOR TESTING
-          otherInfo: `Next Air Date-${nextAirDate.formatted}`,
-        });
-        continue;
-      }
-
-      // Store the new next air date
-      updateNotifyFields(db, show.id, { nextAirDate: nextAirDate?.epoch || null });
-
-      if (nextEpisodeToAir) {
-        // Skip if we already sent a notification about this S-E
-        const seasonEpisode = `S${nextEpisodeToAir.seasonNumber}E${nextEpisodeToAir.episodeNumber}`;
-        if (show.lastNotifySeasonEpisode === seasonEpisode) continue;
-
-        const url = Linking.createURL(`/${show.id}`);
-        const body = `${nextAirDate.formatted} - ${seasonEpisode}`;
-        //~ Get the notification time from settings
-        const { hour, minute } = settings$.notificationTime.peek();
-        // Today at the desired time, or tomorrow if that time has passed
-        let notifyDate = dayjs().hour(hour).minute(minute).second(0).millisecond(0);
-        if (notifyDate.isBefore(dayjs())) {
-          notifyDate = notifyDate.add(1, 'day');
-        }
-        const notifyDateJS = notifyDate.toDate();
-
-        await Notifications.scheduleNotificationAsync({
-          content: {
-            title: `New Episode: ${show.name}`,
-            body,
-            data: { url },
-          },
-          trigger: {
-            type: Notifications.SchedulableTriggerInputTypes.DATE,
-            date: notifyDateJS,
-          },
-        });
-        updateNotifyFields(db, show.id, {
-          dateLastNotified: formatEpoch(notifyDate.unix()),
-          lastNotifySeasonEpisode: seasonEpisode,
-        });
-        upsertNotificationHistory(db, {
-          showId: show.id,
-          season: nextEpisodeToAir.seasonNumber,
-          episode: nextEpisodeToAir.episodeNumber,
-          dateSent: dayjs(notifyDateJS).unix(),
-          dateChecked: getEpochwithTime(),
-          dateLastNotify: today,
-          text: body,
-          // FOR TESTING
-          otherInfo: `LAST-${lastAirDate.formatted} | NEXT-${nextAirDate.formatted} | LAST S-${lastEpisodeToAir.seasonNumber} E-${lastEpisodeToAir.episodeNumber}`,
-        });
-      }
+      await checkShow(db, show, today);
     } catch (error) {
       console.error(`Error checking show ${show.id}:`, error);
+      // Try again tomorrow
+      updateNotifyFields(db, show.id, { dateLastNotifyChecked: today, nextNotifyOffset: 1 });
     }
   }
   refreshDbQueries();
 }
+
+async function checkShow(db: Db, show: NotifyCandidate, today: number) {
+  const currentEpoch = getEpochwithTime();
+  const { data } = await tvGetShowDetails(parseInt(show.id));
+  const { nextAirDate, nextEpisodeToAir } = data;
+  const airDateEpoch = nextAirDate?.epoch ?? null;
+
+  const label = nextEpisodeToAir
+    ? await airDayLabel(
+        show.id,
+        nextEpisodeToAir.seasonNumber,
+        nextEpisodeToAir.episodeNumber,
+        airDateEpoch
+      )
+    : undefined;
+  const plan = planEpisodeNotification({
+    show,
+    airDateEpoch,
+    label,
+    todayEpoch: today,
+    currentEpoch,
+    notifyTime: settings$.notificationTime.peek(),
+  });
+
+  const fields: NotifyFields = {
+    showStatus: data.status ?? null,
+    nextAirDate: airDateEpoch,
+    dateLastNotifyChecked: today,
+    nextNotifyOffset: nextCheckOffset(airDateEpoch, today),
+  };
+  let historyText = airDateEpoch ? `Next Air Date-${nextAirDate.formatted}` : 'NO NEXT AIR DATE';
+
+  if (plan.action === 'cancel') {
+    await cancelEpisodeNotification(show.id);
+    fields.dateLastNotified = null;
+    fields.lastNotifySeasonEpisode = null;
+    historyText = `CANCELED - ${historyText}`;
+  } else if (plan.action === 'schedule') {
+    const body = `${nextAirDate.formatted} - ${plan.label}`;
+    await Notifications.scheduleNotificationAsync({
+      identifier: episodeNotificationId(show.id),
+      content: {
+        title: `New Episode${plan.label.includes('-') ? 's' : ''}: ${show.name}`,
+        body,
+        data: { showId: show.id },
+        categoryIdentifier: EPISODE_CATEGORY,
+      },
+      trigger:
+        plan.fireEpoch === null
+          ? null
+          : {
+              type: Notifications.SchedulableTriggerInputTypes.DATE,
+              date: new Date(plan.fireEpoch * 1000),
+            },
+    });
+    const sendEpoch = plan.fireEpoch ?? currentEpoch;
+    fields.dateLastNotified = sendEpoch;
+    fields.lastNotifySeasonEpisode = plan.label;
+    upsertNotificationHistory(db, {
+      showId: show.id,
+      season: nextEpisodeToAir?.seasonNumber ?? 0,
+      episode: nextEpisodeToAir?.episodeNumber ?? 0,
+      dateSent: sendEpoch,
+      dateChecked: currentEpoch,
+      dateLastNotify: today,
+      text: body,
+      otherInfo: `Status: ${data.status} | Next check in ${fields.nextNotifyOffset} days`,
+    });
+    updateNotifyFields(db, show.id, fields);
+    return;
+  }
+
+  updateNotifyFields(db, show.id, fields);
+  upsertNotificationHistory(db, {
+    showId: show.id,
+    season: 0,
+    episode: 0,
+    dateChecked: currentEpoch,
+    text:
+      plan.action === 'keep' && show.lastNotifySeasonEpisode
+        ? `KEPT ${show.lastNotifySeasonEpisode}`
+        : historyText,
+    otherInfo: `Status: ${data.status} | Next check in ${fields.nextNotifyOffset} days`,
+  });
+}
+
+//~ The episode label for the air day: every episode of the season airing that
+//~ day, so a season drop is one notification.  Only fetches the season when the
+//~ air date is inside the scheduling window.
+async function airDayLabel(
+  showId: string,
+  season: number,
+  episode: number,
+  airDateEpoch: number | null
+) {
+  if (!airDateEpoch || daysUntil(airDateEpoch, formatEpoch(Date.now())) > SCHEDULE_WINDOW_DAYS) {
+    return seasonEpisodeLabel(season, [episode]);
+  }
+  try {
+    const { data } = await tvGetShowSeasonDetails(parseInt(showId), season);
+    const sameDay = data.episodes
+      .filter((el) => el?.airDate?.epoch === airDateEpoch)
+      .map((el) => el.episodeNumber);
+    return seasonEpisodeLabel(season, sameDay.length ? sameDay : [episode]);
+  } catch {
+    return seasonEpisodeLabel(season, [episode]);
+  }
+}
+
+//~ ------------------------------------------
+//~ One-time switch to scheduled-ahead Episode Notifications: drop every
+//~ notification the old checks scheduled and start each show's checks over.
+//~ ------------------------------------------
+const NOTIFY_SCHEDULE_VERSION = 2;
+export const migrateNotifySchedule = async () => {
+  if ((settings$.notifyScheduleVersion.peek() ?? 1) >= NOTIFY_SCHEDULE_VERSION) return;
+  await databaseReady();
+  await Notifications.cancelAllScheduledNotificationsAsync();
+  resetNotifySchedule(getDb());
+  settings$.notifyScheduleVersion.set(NOTIFY_SCHEDULE_VERSION);
+};
 
 //# ------------------------
 //# Refresh Watch Providers for shows not checked in the last 10 days

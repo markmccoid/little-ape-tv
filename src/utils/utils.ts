@@ -100,7 +100,7 @@ export const formatEpoch = (epoch: number) => {
 //# --------------------------------------
 //# Native Share Item
 //# --------------------------------------
-export const nativeShareItem = async ({ message, url }: { message: string; url: string }) => {
+export const nativeShareItem = async ({ message, url }: { message: string; url?: string }) => {
   try {
     const result = await Share.share({
       message,

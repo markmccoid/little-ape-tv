@@ -3,11 +3,21 @@ import { useLocalSearchParams } from 'expo-router';
 import PersonContainer from '~/components/shows/details/personDetails/PersonContainer';
 
 const PersonIdRoute = () => {
-  const { personid, showid } = useLocalSearchParams();
+  const { personid, showid, personName, personImage } = useLocalSearchParams<{
+    personid: string;
+    showid: string;
+    personName?: string;
+    personImage?: string;
+  }>();
 
   return (
     <View className="flex-1">
-      <PersonContainer personId={personid as string} currentShowId={showid as string} />
+      <PersonContainer
+        personId={personid}
+        currentShowId={showid}
+        personName={personName}
+        personImage={personImage}
+      />
     </View>
   );
 };

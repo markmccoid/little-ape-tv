@@ -66,6 +66,8 @@ export type Settings = {
   notificationTime: { hour: number; minute: number };
   // history of when the background code runs and how many show
   backgroundRunLog?: BackgroundRunLog[];
+  // Bumped when the notification scheduling rules change (see migrateNotifySchedule)
+  notifyScheduleVersion?: number;
   // list of watch providers with
   watchProviderAttributes?: WatchProviderAttributes[];
   //

@@ -11,7 +11,7 @@ import {
   selectSeasonSummaries,
   selectShow,
 } from '~/db/shows';
-import { selectNotificationHistory } from '~/db/notifications';
+import { selectNotificationHistory, selectNotifyOffShows } from '~/db/notifications';
 import { selectTags } from '~/db/tags';
 import { dbKeys } from './dbKeys';
 import { updateShowTags } from './actions.savedShows';
@@ -186,5 +186,11 @@ export const useNotificationHistory = () => {
   const { data } = useQuery(
     dbQuery(dbKeys.notificationHistory(), () => selectNotificationHistory(getDb()))
   );
+  return data;
+};
+
+//~ Saved Shows with Notify off, by name
+export const useNotifyOffShows = () => {
+  const { data } = useQuery(dbQuery(dbKeys.notifyOffShows(), () => selectNotifyOffShows(getDb())));
   return data;
 };

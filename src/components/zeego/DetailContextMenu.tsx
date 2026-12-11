@@ -15,13 +15,21 @@ type Props = {
 
 const MDDetailContextMenu = ({ shareLink, showId, showName, existsInSaved, children }: Props) => {
   const router = useRouter();
-  // console.log("shareLink", shareLink);
-  // console.log("createURL", Linking.createURL(`/search/${showId}`));
-  const handleShare = () =>
-    nativeShareItem({
-      message: `Open and Search in Little Ape TV -> \n${Linking.createURL(`/${showId}`)}`,
-      url: shareLink,
+  const handleShare = () => {
+    const appLink = Linking.createURL(`share/${showId}`, {
+      queryParams: showName ? { title: showName } : undefined,
     });
+    // Both links go in the message; when `url` is also passed, many share
+    // targets keep only the url and drop the message text.
+    const message = [
+      `${showName ?? 'Check out this show'}`,
+      `Open in Little Ape TV:\n${appLink}`,
+      shareLink ? `IMDB:\n${shareLink}` : undefined,
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+    nativeShareItem({ message });
+  };
   const handlePickImage = () => {
     router.navigate({ pathname: `/[showId]/detailimagemodal`, params: { showId: showId } });
   };
