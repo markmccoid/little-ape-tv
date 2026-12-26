@@ -17,6 +17,7 @@ import { ScrollView } from 'react-native-gesture-handler';
 import Checkbox from 'expo-checkbox';
 import * as Burnt from 'burnt';
 import AddEditWatched from './AddEditWatched';
+import AddEditInLineup from './AddEditInLineup';
 import WatchProviderFilterContainer from '~/components/watchProviders/WatchProviderFilterContainer';
 
 type Props = {
@@ -57,6 +58,11 @@ const AddEditFilter = ({ filterId }: Props) => {
   const setWatched = (inclusionState: InclusionState) => {
     setIsWatched(inclusionState);
   };
+
+  //~ In a Lineup
+  const [isInLineup, setIsInLineup] = useState<InclusionState>(
+    savedFilter?.filter?.filterIsInLineup || 'off'
+  );
 
   //~ Watch Providers
   const [activeProviders, setActiveProviders] = useState<number[]>(
@@ -99,6 +105,7 @@ const AddEditFilter = ({ filterId }: Props) => {
         includeWatchProviders: activeProviders,
         filterIsFavorited: isFav,
         filterIsAllWatched: isWatched,
+        filterIsInLineup: isInLineup,
       },
       sort: workingSortFields,
       favorite: savedFilter?.favorite || false,
@@ -158,6 +165,9 @@ const AddEditFilter = ({ filterId }: Props) => {
       </View>
       <View className="mx-1">
         <AddEditWatched isWatched={isWatched} setWatched={setWatched} />
+      </View>
+      <View className="m-1">
+        <AddEditInLineup isInLineup={isInLineup} setIsInLineup={setIsInLineup} />
       </View>
 
       <View className="m-1 p-1">

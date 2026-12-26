@@ -7,4 +7,5 @@ export type Db = BaseSQLiteDatabase<'sync', unknown, typeof schema>;
 
 export type ShowRow = typeof schema.shows.$inferSelect;
 export type SeasonSummaryRow = Omit<typeof schema.seasonSummaries.$inferSelect, 'showId'>;
+export type LineupRow = typeof schema.lineups.$inferSelect;
 export type TagRow = typeof schema.tags.$inferSelect;

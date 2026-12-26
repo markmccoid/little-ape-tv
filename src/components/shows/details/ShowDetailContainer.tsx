@@ -19,6 +19,7 @@ import DeleteShowButton from '~/components/common/headerButtons/DeleteShowButton
 import { AnimatePresence, MotiView } from 'moti';
 import DetailHeader from './DetailHeader';
 import ShowTagContainer from './tags/ShowTagContainer';
+import ShowLineupsButton from './lineups/ShowLineupsButton';
 import { HomeIcon } from '~/components/common/Icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useHeaderHeight } from 'expo-router/react-navigation';
@@ -226,6 +227,11 @@ const ShowDetailContainer = ({ showId }: Props) => {
         showing using && */}
 
         <View className="my-2 ">{data?.tmdbId && <ShowTagContainer showId={data?.tmdbId} />}</View>
+        {data?.isStoredLocally && (
+          <View className="mb-2">
+            <ShowLineupsButton showId={showId} />
+          </View>
+        )}
 
         {/* Show Information */}
         {shouldRender && (

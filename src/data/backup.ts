@@ -57,6 +57,7 @@ export type ImportResult = {
   shows: number;
   episodeStates: number;
   tags: number;
+  lineups: number;
 };
 
 //~ Replaces the chosen sections with the backup's; everything else is left alone.
@@ -73,7 +74,7 @@ export const restoreBackup = async (
   const dbSections = databaseSectionsOf(sections);
   const counts = dbSections.length
     ? restoreDatabase(db, backup.data, dbSections)
-    : { shows: 0, episodeStates: 0, tags: 0 };
+    : { shows: 0, episodeStates: 0, tags: 0, lineups: 0 };
 
   if (sections.includes('settings') && backup.settings) {
     settings$.set({ ...settings$.peek(), ...pickBackupSettings(backup.settings) });

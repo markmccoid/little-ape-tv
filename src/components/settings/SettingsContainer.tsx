@@ -34,7 +34,16 @@ const SettingsContainer = () => {
   return (
     <SafeAreaView className="flex-1">
       <ScrollView className="pt-2">
-        <SettingsGroup title="Manage Tags & Filters">
+        <SettingsGroup title="Home Screen">
+          <SettingsGroup.RouteItem
+            title="Lineups"
+            route="/(authed)/settings/lineups"
+            LeftSymbol={() => (
+              <SymbolView name="rectangle.stack" tintColor={colors.buttonDarker} size={28} />
+            )}
+          />
+        </SettingsGroup>
+        <SettingsGroup style={{ marginTop: 8 }} title="Manage Tags & Filters">
           <SettingsGroup.RouteItem
             title="Saved Filters"
             route="/(authed)/settings/savedfiltersmaint"

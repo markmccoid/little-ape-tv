@@ -7,7 +7,7 @@ import {
   useRouter,
   type NativeStackNavigationOptions,
 } from 'expo-router';
-import { useBottomTabBarHeight } from 'expo-router/js-tabs';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFilteredShows } from '~/data/query.savedShows';
 import Animated, {
   runOnJS,
@@ -36,6 +36,8 @@ const IMG_WIDTH = (width - MARGIN * 3) / 2;
 const IMG_HEIGHT = IMG_WIDTH * 1.5;
 // How far the list moves down to make room for the open name search.
 const SEARCH_SHIFT = 43;
+// The native tab bar floats over the list
+const TAB_BAR_HEIGHT = 50;
 
 // Component to handle animated ShowItem
 const AnimatedShowItem = ({
@@ -111,7 +113,7 @@ const AnimatedShowItem = ({
 };
 
 const ShowsContainer = () => {
-  const tabBarHeight = useBottomTabBarHeight();
+  const { bottom } = useSafeAreaInsets();
   const shows = useFilteredShows();
   const router = useRouter();
   const navigation = useNavigation();
@@ -125,7 +127,7 @@ const ShowsContainer = () => {
 
   useLayoutEffect(() => {
     const options: NativeStackNavigationOptions = {
-      title: `Shows (${shows.length})`,
+      title: `Library (${shows.length})`,
     };
     navigation.setOptions(options);
   }, [shows]);
@@ -218,12 +220,8 @@ const ShowsContainer = () => {
         <View className="flex-1 items-center justify-center">
           <Pressable
             onPress={() => {
-              if ('search' === 'search') {
-                router.push('/(authed)/(tabs)/(search)');
-                search$.searchVal.set(titleSearchValue);
-                return;
-              }
-              router.push('/(auth)/(drawer)/(tabs)/home/filtermodal');
+              router.push('/(authed)/(tabs)/(search)');
+              search$.searchVal.set(titleSearchValue);
             }}
             className="items-center justify-center">
             <Text className="mb-2 text-xl font-semibold text-text">No Shows Found</Text>
@@ -258,7 +256,7 @@ const ShowsContainer = () => {
           // The wrapper's translateY pushes the list's bottom off-screen while the search is open,
           // so add the same amount here to keep the last row reachable.
           contentContainerStyle={{
-            paddingBottom: tabBarHeight + 20 + (searchOpen ? SEARCH_SHIFT : 0),
+            paddingBottom: bottom + TAB_BAR_HEIGHT + 20 + (searchOpen ? SEARCH_SHIFT : 0),
           }}
         />
       </Animated.View>

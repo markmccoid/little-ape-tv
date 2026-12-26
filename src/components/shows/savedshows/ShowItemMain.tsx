@@ -71,7 +71,7 @@ const ScrollerMain = ({ show, showId, imageWidth, imageHeight, index, scrollX }:
         {/* The poster is the zoom source: TV Detail grows out of it and shrinks back
             into it on dismiss (iOS only; a plain push elsewhere). */}
         <Link href={{ pathname: '/[showid]', params: { showid: showId } }} asChild>
-          <Link.AppleZoom>
+          <Link.Trigger withAppleZoom>
             <Pressable
               style={{
                 width: imageWidth,
@@ -80,20 +80,28 @@ const ScrollerMain = ({ show, showId, imageWidth, imageHeight, index, scrollX }:
               className="overflow-hidden rounded-lg border-hairline"
               // Start the TMDB details request on touch-down so it is usually back
               // by the time TV Detail mounts
-              onPressIn={() => prefetchShowDetails(showId)}
-              onLongPress={() =>
-                router.push({
-                  pathname: `/seasonslistmodal`,
-                  params: { showid: parseInt(showId) },
-                })
-              }>
+              onPressIn={() => prefetchShowDetails(showId)}>
               <Image
                 source={localPoster || missingPosterURI}
                 contentFit="cover"
                 style={{ width: imageWidth, height: imageHeight }}
               />
             </Pressable>
-          </Link.AppleZoom>
+          </Link.Trigger>
+          <Link.Menu title={show.name}>
+            <Link.MenuAction
+              icon="list.number"
+              onPress={() =>
+                router.push({ pathname: '/seasonslistmodal', params: { showid: showId } })
+              }>
+              Episodes
+            </Link.MenuAction>
+            <Link.MenuAction
+              icon="rectangle.stack"
+              onPress={() => router.push({ pathname: '/showlineups', params: { showid: showId } })}>
+              Lineups…
+            </Link.MenuAction>
+          </Link.Menu>
         </Link>
       </View>
       {/* Make pressable to expand to show details? */}

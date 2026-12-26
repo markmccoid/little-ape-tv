@@ -123,6 +123,53 @@ export const showTags = sqliteTable(
 );
 
 //# ------------------------------------------------------
+//# lineups - user-defined rows on the Home screen, in Home order
+//# lineup_shows - the shows in a Lineup, in the user's order.  A show can be in many.
+//# lineup_slots - Prime Time: when a Lineup moves to the top of Home.
+//#  days is a bitmask, bit 0 = Sunday ... bit 6 = Saturday (Date.getDay()).
+//#  Minutes count from local midnight.  end <= start runs past midnight and
+//#  belongs to the day it starts on.
+//# ------------------------------------------------------
+export const lineups = sqliteTable('lineups', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  position: integer('position').notNull(),
+  showOnHome: integer('show_on_home', { mode: 'boolean' }).notNull().default(true),
+});
+
+export const lineupShows = sqliteTable(
+  'lineup_shows',
+  {
+    lineupId: text('lineup_id')
+      .notNull()
+      .references(() => lineups.id, { onDelete: 'cascade' }),
+    showId: text('show_id')
+      .notNull()
+      .references(() => shows.id, { onDelete: 'cascade' }),
+    position: integer('position').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.lineupId, t.showId] }),
+    index('lineup_shows_order_idx').on(t.lineupId, t.position),
+    index('lineup_shows_show_idx').on(t.showId),
+  ]
+);
+
+export const lineupSlots = sqliteTable(
+  'lineup_slots',
+  {
+    id: text('id').primaryKey(),
+    lineupId: text('lineup_id')
+      .notNull()
+      .references(() => lineups.id, { onDelete: 'cascade' }),
+    days: integer('days').notNull(),
+    startMinute: integer('start_minute').notNull(),
+    endMinute: integer('end_minute').notNull(),
+  },
+  (t) => [index('lineup_slots_lineup_idx').on(t.lineupId)]
+);
+
+//# ------------------------------------------------------
 //# show_genres - Genres come from TMDB.  The genre list for filters is SELECT DISTINCT genre
 //# ------------------------------------------------------
 export const showGenres = sqliteTable(

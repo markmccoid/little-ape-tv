@@ -65,6 +65,21 @@ export default function AuthedLayout() {
           headerShown: false,
         }}
       />
+      {/* Lineup screens live here so Home, TV Detail and Settings can all open them */}
+      <Stack.Screen name="lineupeditor" options={{ presentation: 'modal', title: 'Lineup' }} />
+      <Stack.Screen
+        name="lineupaddshows"
+        options={{ presentation: 'modal', title: 'Add Shows', headerTransparent: true }}
+      />
+      <Stack.Screen
+        name="showlineups"
+        options={{
+          presentation: 'formSheet',
+          title: 'Lineups',
+          sheetAllowedDetents: [0.5, 1],
+          sheetGrabberVisible: true,
+        }}
+      />
     </Stack>
   );
 }

@@ -22,6 +22,19 @@ _Avoid_: User tag, label
 **Genre**:
 A TMDB-supplied category on a show; not editable by the user.
 
+**Library**:
+Every Saved Show, whether or not it is in a Lineup.
+
+## Lineups
+
+**Lineup**:
+A named, ordered set of Saved Shows made by the user and shown as a row on Home. A Saved Show can be in any number of Lineups.
+_Avoid_: Bookshelf, shelf, channel, list
+
+**Prime Time**:
+Days and hours during which a Lineup moves to the top of Home. A Lineup can have several.
+_Avoid_: Schedule, slot (code only)
+
 ## Episodes
 
 **Episode State**:
@@ -64,7 +77,7 @@ The active include/exclude conditions and sort applied to the library list.
 A named, reusable Filter Criteria plus sort.
 
 **Pinned Filter**:
-A Saved Filter shown in the sidebar for quick access.
+A Saved Filter shown in the header menus on Home and Library for quick access.
 _Avoid_: Favorite filter
 
 **Watch Provider**:

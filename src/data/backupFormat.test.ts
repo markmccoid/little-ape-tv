@@ -19,7 +19,8 @@ const seededData = () => {
   insertShow(db, { id: '1', name: 'Andor', genres: ['Drama'] });
   addShowTag(db, '1', 't1');
   setEpisodeFlags(db, '1', 1, [1, 2, 3], 'watched', true);
-  return exportDatabase(db);
+  // The sections that existed when v2 files were written
+  return exportDatabase(db, ['shows', 'tags', 'episodes']);
 };
 
 const savedFilter = {

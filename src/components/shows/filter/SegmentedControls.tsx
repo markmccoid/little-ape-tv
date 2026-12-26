@@ -12,6 +12,8 @@ const SegmentedControls = () => {
   const filterIsFavorited = use$(filterCriteria$.baseFilters.filterIsFavorited);
   const filterIsAllWatched = use$(filterCriteria$.baseFilters.filterIsAllWatched);
 
+  const filterIsInLineup = use$(filterCriteria$.baseFilters.filterIsInLineup);
+
   return (
     <View>
       <SegmentedControl
@@ -32,6 +34,16 @@ const SegmentedControls = () => {
         onChange={(event) => {
           const state = event.nativeEvent.selectedSegmentIndex;
           filterCriteria$.baseFilters.filterIsAllWatched.set(getInclusionValue(state as 0 | 1 | 2));
+        }}
+      />
+      <SegmentedControl
+        tintColor="orange"
+        className="w-[100]"
+        values={['Ignore', 'In a Lineup', 'Not in a Lineup']}
+        selectedIndex={getInclusionIndex(filterIsInLineup)}
+        onChange={(event) => {
+          const state = event.nativeEvent.selectedSegmentIndex;
+          filterCriteria$.baseFilters.filterIsInLineup.set(getInclusionValue(state as 0 | 1 | 2));
         }}
       />
     </View>
