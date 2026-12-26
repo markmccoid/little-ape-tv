@@ -1,8 +1,10 @@
 import { asc, notInArray, sql } from 'drizzle-orm';
 
 import { insertChunked } from './insertChunked';
+import { exportLineups, restoreLineups, type BackupLineup } from './lineups';
 import {
   episodeStates,
+  lineupShows,
   notificationHistory,
   seasonSummaries,
   showGenres,
@@ -20,9 +22,10 @@ import type { Db, SeasonSummaryRow, ShowRow, TagRow } from './types';
 //~  tags     - the tag list, plus each show's tags when shows are included too
 //~  episodes - Episode States and the watched/downloaded/favorited counts of the
 //~             Season Summary (needs shows)
+//~  lineups  - Lineups with their Prime Time and the ids of their shows, in order
 //~ Restoring replaces only the sections it is given, in one transaction.
 //~ -----------------------------------------------
-export const DATABASE_SECTIONS = ['shows', 'tags', 'episodes'] as const;
+export const DATABASE_SECTIONS = ['shows', 'tags', 'episodes', 'lineups'] as const;
 export type DatabaseSection = (typeof DATABASE_SECTIONS)[number];
 
 export type BackupEpisodeState = Omit<typeof episodeStates.$inferSelect, 'showId'>;
@@ -42,9 +45,15 @@ export type BackupShow = ShowRow & {
 export type DatabaseBackup = {
   tags?: TagRow[];
   shows?: BackupShow[];
+  lineups?: BackupLineup[];
 };
 
-export type RestoreCounts = { shows: number; episodeStates: number; tags: number };
+export type RestoreCounts = {
+  shows: number;
+  episodeStates: number;
+  tags: number;
+  lineups: number;
+};
 
 //# ------------------------------------------------------
 //# Sections
@@ -80,6 +89,7 @@ export const pickDatabaseSections = (
   const include = new Set(sections);
   const picked: DatabaseBackup = {};
   if (include.has('tags') && backup.tags) picked.tags = backup.tags;
+  if (include.has('lineups') && backup.lineups) picked.lineups = backup.lineups;
   if (include.has('shows') && backup.shows) {
     picked.shows = backup.shows.map((show) => {
       let result: BackupShow = show;
@@ -100,6 +110,7 @@ export const databaseSectionsIn = (backup: DatabaseBackup | undefined): Database
   if (Array.isArray(backup?.shows)) found.push('shows');
   if (Array.isArray(backup?.tags)) found.push('tags');
   if (backup?.shows?.some((show) => Array.isArray(show.episodeStates))) found.push('episodes');
+  if (Array.isArray(backup?.lineups)) found.push('lineups');
   return found;
 };
 
@@ -129,6 +140,7 @@ export const exportDatabase = (
 
   const full: DatabaseBackup = {
     tags: db.select().from(tags).orderBy(asc(tags.position)).all(),
+    lineups: exportLineups(db),
     shows: db
       .select()
       .from(shows)
@@ -152,21 +164,24 @@ export const exportDatabase = (
 //#  tags  - the tag list becomes the backup's.  Tags kept by id keep their shows.
 //#  shows - ALL Saved Shows are replaced.  A show gets its tags only when the
 //#          tags section is restored too, and its Episode States only with episodes.
+//#          Without the lineups section, shows that are still saved stay in their Lineups.
+//#  lineups - ALL Lineups are replaced.
 //# ------------------------------------------------------
 export const restoreDatabase = (
   db: Db,
   file: DatabaseBackup,
   sections: readonly DatabaseSection[] = DATABASE_SECTIONS
 ): RestoreCounts => {
-  if (!file || (!Array.isArray(file.shows) && !Array.isArray(file.tags))) {
-    throw new Error('Backup has no shows or tags.');
+  if (!file || [file.shows, file.tags, file.lineups].every((part) => !Array.isArray(part))) {
+    throw new Error('Backup has no shows, tags or lineups.');
   }
   const backup = pickDatabaseSections(file, sections);
-  if (!backup.shows && !backup.tags) throw new Error('Nothing selected to import.');
+  if (!backup.shows && !backup.tags && !backup.lineups)
+    throw new Error('Nothing selected to import.');
 
   return db.transaction((tx) => {
     const t = tx as unknown as Db;
-    const counts: RestoreCounts = { shows: 0, episodeStates: 0, tags: 0 };
+    const counts: RestoreCounts = { shows: 0, episodeStates: 0, tags: 0, lineups: 0 };
 
     if (backup.tags) {
       const ids = backup.tags.map((tag) => tag.id);
@@ -186,6 +201,7 @@ export const restoreDatabase = (
     }
 
     if (backup.shows) {
+      const memberships = t.select().from(lineupShows).all();
       // Rows that reference shows are removed by ON DELETE CASCADE
       t.delete(shows).run();
       const tagIdSet = new Set(
@@ -251,8 +267,22 @@ export const restoreDatabase = (
           show.notification ? [{ ...show.notification, showId: show.id }] : []
         )
       );
+      if (!backup.lineups) {
+        const showIds = new Set(backup.shows.map((show) => show.id));
+        insertChunked(
+          t,
+          lineupShows,
+          memberships.filter((row) => showIds.has(row.showId))
+        );
+      }
       counts.shows = backup.shows.length;
       counts.episodeStates = episodeRows.length;
+    }
+
+    // After the shows, so the Lineups can point at them
+    if (backup.lineups) {
+      restoreLineups(t, backup.lineups);
+      counts.lineups = backup.lineups.length;
     }
 
     return counts;

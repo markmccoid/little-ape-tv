@@ -1,7 +1,14 @@
 import { and, asc, eq, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
 import { getTableColumns } from 'drizzle-orm';
 
-import { seasonSummaries, showGenres, shows, showTags, showWatchProviders } from './schema';
+import {
+  lineupShows,
+  seasonSummaries,
+  showGenres,
+  shows,
+  showTags,
+  showWatchProviders,
+} from './schema';
 import type { Db, SeasonSummaryRow, ShowRow } from './types';
 
 //~ -----------------------------------------------
@@ -10,6 +17,7 @@ import type { Db, SeasonSummaryRow, ShowRow } from './types';
 //~  - include tags / genres: show must have ALL of them
 //~  - exclude tags / genres: show must have NONE of them
 //~  - watch providers: show must have ANY of them
+//~  - Lineups: show must be in at least one (include) or in none (exclude)
 //~  - name search with ignoreOtherFilters: only the name is matched
 //~ -----------------------------------------------
 export type InclusionFilter = 'off' | 'include' | 'exclude';
@@ -31,6 +39,8 @@ export type ShowListCriteria = {
   includeWatchProviders?: number[];
   filterIsFavorited?: InclusionFilter;
   filterIsAllWatched?: InclusionFilter;
+  // include: in at least one Lineup.  exclude: in none.
+  filterIsInLineup?: InclusionFilter;
   sort?: ShowListSort[];
 };
 
@@ -113,6 +123,11 @@ export const buildWhere = (criteria: ShowListCriteria): SQL | undefined => {
   if (criteria.filterIsFavorited === 'exclude') conditions.push(isNull(shows.favoritedAt));
   if (criteria.filterIsAllWatched === 'include') conditions.push(eq(shows.allWatched, true));
   if (criteria.filterIsAllWatched === 'exclude') conditions.push(eq(shows.allWatched, false));
+
+  if (criteria.filterIsInLineup === 'include' || criteria.filterIsInLineup === 'exclude') {
+    const inLineup = sql`exists (select 1 from ${lineupShows} where ${lineupShows.showId} = ${shows.id})`;
+    conditions.push(criteria.filterIsInLineup === 'include' ? inLineup : sql`not ${inLineup}`);
+  }
 
   return and(...conditions);
 };

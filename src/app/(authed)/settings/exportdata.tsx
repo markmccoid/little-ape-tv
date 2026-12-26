@@ -92,6 +92,7 @@ const describeImport = (sections: BackupSection[]) => {
     if (!sections.includes('tags')) lines.push('Imported shows will have no tags.');
   }
   if (sections.includes('tags')) lines.push('Your tag list is replaced.');
+  if (sections.includes('lineups')) lines.push('ALL your Lineups are replaced.');
   if (sections.includes('settings')) lines.push('Your settings are replaced.');
   if (sections.includes('savedFilters')) lines.push('Your saved filters are replaced.');
   return lines.join('\n');
@@ -149,6 +150,7 @@ const ExportData = () => {
         result.sections.includes('shows') && `${result.shows} shows`,
         result.sections.includes('episodes') && `${result.episodeStates} episodes`,
         result.sections.includes('tags') && `${result.tags} tags`,
+        result.sections.includes('lineups') && `${result.lineups} lineups`,
         result.sections.includes('settings') && 'settings',
         result.sections.includes('savedFilters') && 'saved filters',
       ].filter(Boolean);

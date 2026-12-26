@@ -4,6 +4,11 @@ import { SymbolView } from 'expo-symbols';
 import { View, Text, Pressable } from 'react-native';
 import { useCustomTheme } from '~/utils/customColorTheme';
 
+// Puts Settings beneath a screen pushed with `withAnchor`, so Back has somewhere to go
+export const unstable_settings = {
+  initialRouteName: 'index',
+};
+
 export default function SettingsLayout() {
   const { colors } = useCustomTheme();
   const router = useRouter();
@@ -35,6 +40,7 @@ export default function SettingsLayout() {
           },
         }}
       />
+      <Stack.Screen name="lineups" options={{ headerShown: true, title: 'Lineups' }} />
       <Stack.Screen name="tagsetup" options={{ headerShown: true, title: 'Tag Setup' }} />
       <Stack.Screen
         name="watchprovidersetup"

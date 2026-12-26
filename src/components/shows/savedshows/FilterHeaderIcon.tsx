@@ -17,16 +17,18 @@ const FilterHeaderIcon = () => {
     includeTags,
     includeGenres,
     includeWatchProviders,
+    filterIsInLineup = 'off',
   } = use$(filterCriteria$.baseFilters);
 
   const watchedOn = filterIsAllWatched !== 'off' ? 1 : 0;
   const favedOn = filterIsFavorited !== 'off' ? 1 : 0;
+  const lineupOn = filterIsInLineup !== 'off' ? 1 : 0;
 
   return (
     <Pressable
       className="mr-[5] h-[40] w-[40] items-center justify-center"
       onLongPress={filterCriteria$.actionClearAllCriteria}
-      onPress={() => router.push('./filtermodal')}
+      onPress={() => router.push('/library/filtermodal')}
       hitSlop={15}>
       {({ pressed }) => (
         <>
@@ -45,9 +47,9 @@ const FilterHeaderIcon = () => {
               </Text>
             </View>
           )}
-          {!!(watchedOn + favedOn) && (
+          {!!(watchedOn + favedOn + lineupOn) && (
             <View className="absolute bottom-[0] right-[1] h-[15] w-[15] flex-row justify-center rounded-full bg-orange-600">
-              <Text className="text-xs color-white">{watchedOn + favedOn}</Text>
+              <Text className="text-xs color-white">{watchedOn + favedOn + lineupOn}</Text>
             </View>
           )}
           {!!includeWatchProviders?.length && (

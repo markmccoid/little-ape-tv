@@ -25,6 +25,8 @@ export type InclusionState = (typeof inclusionStates)[number];
 type BaseFilters = {
   filterIsAllWatched?: InclusionState;
   filterIsFavorited?: InclusionState;
+  // include: shows in at least one Lineup, exclude: shows in none
+  filterIsInLineup?: InclusionState;
   // List of tags to include in filter
   includeTags?: string[];
   // List of tags to exclude from filter
@@ -166,6 +168,7 @@ const filterCriteriaFunctions: FilterCriteriaFunctions = {
     filterCriteria$.actionClearTags();
     filterCriteria$.baseFilters.filterIsFavorited.set('off');
     filterCriteria$.baseFilters.filterIsAllWatched.set('off');
+    filterCriteria$.baseFilters.filterIsInLineup.set('off');
     filterCriteria$.baseFilters.includeWatchProviders.set([]);
   },
   updateSortSettings: (newSortFieldValues) => {

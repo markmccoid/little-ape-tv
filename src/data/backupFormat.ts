@@ -33,6 +33,10 @@ export const SECTION_INFO: Record<
     description: 'Watched, downloaded and favorited episodes.',
     requires: 'shows',
   },
+  lineups: {
+    title: 'Lineups',
+    description: 'Your Lineups, their Prime Time, and the shows in each one.',
+  },
   settings: {
     title: 'Settings',
     description: 'Theme, notification time, streaming providers and other preferences.',
@@ -118,6 +122,9 @@ export const backupSummary = (backup: BackupFile): Partial<Record<BackupSection,
     if (section === 'episodes') {
       const episodes = shows.reduce((sum, show) => sum + (show.episodeStates?.length ?? 0), 0);
       summary.episodes = plural(episodes, 'episode');
+    }
+    if (section === 'lineups') {
+      summary.lineups = plural(backup.data.lineups?.length ?? 0, 'lineup');
     }
     if (section === 'savedFilters') {
       summary.savedFilters = plural(backup.savedFilters?.length ?? 0, 'filter');

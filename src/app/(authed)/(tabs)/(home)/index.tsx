@@ -1,10 +1,5 @@
-import { View } from 'react-native';
-import ShowsContainer from '~/components/shows/savedshows/ShowsContainer';
+import LineupsHome from '~/components/lineups/LineupsHome';
 
-export default function ShowHome() {
-  return (
-    <View className="flex-1">
-      <ShowsContainer />
-    </View>
-  );
+export default function Home() {
+  return <LineupsHome />;
 }

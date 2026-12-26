@@ -53,6 +53,7 @@ export const useFilteredShows = () => {
     includeWatchProviders: baseFilters.includeWatchProviders,
     filterIsFavorited: baseFilters.filterIsFavorited,
     filterIsAllWatched: baseFilters.filterIsAllWatched,
+    filterIsInLineup: baseFilters.filterIsInLineup,
     sort: sortSettings.map(({ sortField, sortDirection, active, position }) => ({
       sortField,
       sortDirection,

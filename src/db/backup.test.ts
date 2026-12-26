@@ -58,7 +58,12 @@ describe('database backup', () => {
 
     const target = createTestDb().db;
     insertShow(target, { id: '99', name: 'Replaced' });
-    expect(restoreDatabase(target, backup)).toEqual({ shows: 2, episodeStates: 2, tags: 2 });
+    expect(restoreDatabase(target, backup)).toEqual({
+      shows: 2,
+      episodeStates: 2,
+      tags: 2,
+      lineups: 0,
+    });
 
     expect(selectShow(target, '99')).toBeUndefined();
     expect(selectShow(target, '1')).toEqual(selectShow(source, '1'));
@@ -84,7 +89,7 @@ describe('database backup', () => {
     expect(() => restoreDatabase(db, broken)).toThrow();
     expect(selectShow(db, '1')?.name).toBe('Andor');
     expect(selectTags(db)).toHaveLength(2);
-    expect(() => restoreDatabase(db, {} as any)).toThrow('Backup has no shows or tags.');
+    expect(() => restoreDatabase(db, {} as any)).toThrow('Backup has no shows, tags or lineups.');
   });
 
   it('exports only the chosen sections', () => {
@@ -119,6 +124,7 @@ describe('database backup', () => {
       shows: 2,
       episodeStates: 0,
       tags: 2,
+      lineups: 0,
     });
     expect(selectShow(target, '1')?.tagIds).toEqual(['scifi']);
     expect(selectEpisodeStateMap(target, '1')).toEqual({});
@@ -138,6 +144,7 @@ describe('database backup', () => {
       shows: 0,
       episodeStates: 0,
       tags: 2,
+      lineups: 0,
     });
     expect(selectTags(db).map((tag) => tag.name)).toEqual(['Sci-Fi', 'Rewatch']);
     // Shows and their remaining tags are untouched
