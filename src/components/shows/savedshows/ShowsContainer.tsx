@@ -23,6 +23,7 @@ import { AnimatedLegendList } from '@legendapp/list/reanimated';
 import type { ShowListItem } from '~/db/showList';
 import ShowItem from './ShowItem';
 import ShowNameSearch from './ShowSearch';
+import { useBlankGridRecovery } from './useBlankGridRecovery';
 import { use$ } from '@legendapp/state/react';
 import { filterCriteria$ } from '~/store/store-filterCriteria';
 import { SymbolView } from 'expo-symbols';
@@ -114,7 +115,7 @@ const AnimatedShowItem = ({
 
 const ShowsContainer = () => {
   const { bottom } = useSafeAreaInsets();
-  const shows = useFilteredShows();
+  const { shows, filterKey } = useFilteredShows();
   const router = useRouter();
   const navigation = useNavigation();
   const { colors } = useCustomTheme();
@@ -124,6 +125,19 @@ const ShowsContainer = () => {
   const scrollY = useSharedValue(0);
   const searchY = useSharedValue(-50);
   const listShift = useSharedValue(0);
+
+  // The cards fade out by scrollY, so a scroll position left over from the previous filter
+  // could hide every card of the new one. Any scroll event after this sets the real position.
+  useLayoutEffect(() => {
+    scrollY.value = 0;
+  }, [filterKey]);
+
+  const { gridKey, listRef, onReady } = useBlankGridRecovery({
+    showCount: shows.length,
+    filterKey,
+    scrollY,
+    rowHeight: IMG_HEIGHT + 26,
+  });
 
   useLayoutEffect(() => {
     const options: NativeStackNavigationOptions = {
@@ -241,6 +255,9 @@ const ShowsContainer = () => {
           items, so it can't take a Reanimated style. */}
       <Animated.View style={[listStyle, { flex: 1, zIndex: 10 }]}>
         <AnimatedLegendList
+          key={gridKey}
+          ref={listRef}
+          onReady={onReady}
           data={shows}
           style={{ paddingHorizontal: MARGIN }}
           columnWrapperStyle={{ columnGap: MARGIN }}

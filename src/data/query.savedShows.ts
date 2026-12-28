@@ -34,6 +34,7 @@ const dbQuery = <T>(queryKey: readonly unknown[], read: () => T) => ({
 
 //# ------------------------------------------------------
 //# useFilteredShows - the library list, filtered and sorted by filterCriteria$
+//# filterKey changes only when the criteria do, not when the shows themselves change
 //# ------------------------------------------------------
 export const useFilteredShows = () => {
   const baseFilters = use$(filterCriteria$.baseFilters);
@@ -65,7 +66,7 @@ export const useFilteredShows = () => {
   const { data } = useQuery(
     dbQuery(dbKeys.showList(criteria), () => selectShowList(getDb(), criteria))
   );
-  return data;
+  return { shows: data, filterKey: JSON.stringify(criteria) };
 };
 
 //# ------------------------------------------------------
