@@ -26,13 +26,13 @@ const SeasonsContainer = () => {
 
   return (
     <View className={`flex-1`}>
-      {/* Modal Header */}
-      <View className="h-12 flex-row items-center justify-center bg-gray-800">
+      {/* Modal Header - grows so a long show name is shown in full */}
+      <View className="min-h-12 flex-row items-center justify-center bg-gray-800">
         <View className="ml-3  flex-row items-center ">
           <Text
-            className="flex-1 px-12 text-center text-xl font-bold text-white"
-            numberOfLines={1}
-            ellipsizeMode="tail">
+            className={`flex-1 px-12 py-2 text-center font-bold text-white ${
+              (showData.name?.length ?? 0) > 40 ? 'text-base' : 'text-xl'
+            }`}>
             {showData.name}
           </Text>
         </View>

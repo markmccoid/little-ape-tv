@@ -17,6 +17,7 @@ import BackHeaderButton from '~/components/common/headerButtons/BackHeaderButton
 import AddShowButton from '~/components/common/headerButtons/AddShowButton';
 import DeleteShowButton from '~/components/common/headerButtons/DeleteShowButton';
 import { AnimatePresence, MotiView } from 'moti';
+import HeaderTitle from '~/components/common/HeaderTitle';
 import DetailHeader from './DetailHeader';
 import ShowTagContainer from './tags/ShowTagContainer';
 import ShowLineupsButton from './lineups/ShowLineupsButton';
@@ -71,6 +72,7 @@ const ShowDetailContainer = ({ showId }: Props) => {
     // });
     const options: NativeStackNavigationOptions = {
       title: data?.name || '...',
+      headerTitle: ({ children }) => <HeaderTitle title={children} />,
       headerLeft: () => <BackHeaderButton />,
       headerRight: () => (
         <View className="relative h-[35] w-[35]">
