@@ -7,6 +7,7 @@ import { Pressable, Text, View } from 'react-native';
 
 import TagFilterMenu from './TagFilterMenu';
 
+import NoShowsFound from '~/components/search/NoShowsFound';
 import { addShowsToLineup, removeShowFromLineup } from '~/data/actions.lineups';
 import { useLineup, useLineupShowIds } from '~/data/query.lineups';
 import { useTags } from '~/data/query.savedShows';
@@ -158,7 +159,14 @@ const LineupShowPicker = ({ lineupId }: { lineupId: string }) => {
           </View>
         }
         ListEmptyComponent={
-          <Text className="px-4 pt-10 text-center text-base text-text">No shows found.</Text>
+          // With only a filter on there is no title to search for
+          search.trim() || !isNarrowed ? (
+            <View className="items-center pt-10">
+              <NoShowsFound searchValue={search.trim()} inModal />
+            </View>
+          ) : (
+            <Text className="px-4 pt-10 text-center text-base text-text">No shows found.</Text>
+          )
         }
       />
     </>

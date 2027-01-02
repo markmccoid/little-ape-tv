@@ -1,12 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View, Dimensions } from 'react-native';
-import {
-  Link,
-  Stack,
-  useNavigation,
-  useRouter,
-  type NativeStackNavigationOptions,
-} from 'expo-router';
+import { StyleSheet, View, Dimensions } from 'react-native';
+import { Link, Stack, useNavigation, type NativeStackNavigationOptions } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFilteredShows } from '~/data/query.savedShows';
 import Animated, {
@@ -26,10 +20,8 @@ import ShowNameSearch from './ShowSearch';
 import { useBlankGridRecovery } from './useBlankGridRecovery';
 import { use$ } from '@legendapp/state/react';
 import { filterCriteria$ } from '~/store/store-filterCriteria';
-import { SymbolView } from 'expo-symbols';
 import { FilterIcon } from '~/components/common/Icons';
-import { useCustomTheme } from '~/utils/customColorTheme';
-import { search$ } from '~/store/store-search';
+import NoShowsFound from '~/components/search/NoShowsFound';
 import ShowItemBottom from './ShowItemBottom';
 const { width, height } = Dimensions.get('window');
 const MARGIN = 10;
@@ -116,9 +108,7 @@ const AnimatedShowItem = ({
 const ShowsContainer = () => {
   const { bottom } = useSafeAreaInsets();
   const { shows, filterKey } = useFilteredShows();
-  const router = useRouter();
   const navigation = useNavigation();
-  const { colors } = useCustomTheme();
 
   const titleSearchValue = use$(filterCriteria$.nameFilter.showName);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -232,20 +222,7 @@ const ShowsContainer = () => {
 
       {shows.length === 0 && (
         <View className="flex-1 items-center justify-center">
-          <Pressable
-            onPress={() => {
-              router.push('/(authed)/(tabs)/(search)');
-              search$.searchVal.set(titleSearchValue);
-            }}
-            className="items-center justify-center">
-            <Text className="mb-2 text-xl font-semibold text-text">No Shows Found</Text>
-            <View className="flex-row items-center rounded-lg border border-border bg-card px-2 py-1">
-              <View className="flex-row items-center p-2">
-                <SymbolView name="popcorn" size={50} tintColor={colors.primary} />
-                <Text className="ml-3 text-xl font-semibold">Search?</Text>
-              </View>
-            </View>
-          </Pressable>
+          <NoShowsFound searchValue={titleSearchValue} />
         </View>
       )}
 
